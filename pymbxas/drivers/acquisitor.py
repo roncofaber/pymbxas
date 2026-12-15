@@ -6,53 +6,46 @@ Created on Fri Feb 21 15:50:13 2025
 @author: roncofaber
 """
 
+import logging
+
 #%%
 
-def pyscf_acquire(structure, to_excite, **kwargs):
+def pyscf_acquire(structure, sites, *, calculation=None, gs_scf=None,
+                  checkpoint="pymbxas.h5", excitation=None, fch_scf=None,
+                  xch_scf=None, runtime=None, logging=None):
     """Performs a PySCF calculation and returns a Spectra object.
 
     Args:
         structure: The ASE structure.
-        to_excite: Atom index(es)/symbol(s) to excite.
-        **kwargs: Additional keyword arguments for PySCF_mbxas.
+        sites: Atom index(es)/symbol(s) to excite.
+        calculation: Optional ``CalculationConfig``.
+        gs_scf: Optional ground-state ``SCFConfig``.
+        checkpoint: Calculation checkpoint path, policy, or ``None``.
+        excitation: Optional reusable ``ExcitationConfig``.
+        fch_scf: Optional FCH ``SCFConfig``.
+        xch_scf: Optional XCH ``SCFConfig``.
+        runtime: Optional ``RuntimeConfig``.
+        logging: Optional ``LoggingConfig``.
 
     Returns:
         Spectra object or None if calculation fails.
     """
-    defaults = {
-        "charge": 0,
-        "spin": 0,
-        "basis": "def2-svpd",
-        "xc": "b3lyp",
-        "pbc": False,
-        "solvent": None,
-        "calc_type": "UKS",
-        "do_xch": True,
-        "loc_type": "ibo",
-        "pkl_file": None,
-        "target_dir": None,
-        "xas_verbose": 3,
-        "xas_logfile": "pymbxas.log",
-        "dft_verbose": 4,
-        "dft_logfile": "pyscf.log",
-        "dft_output": False,
-        "print_fchk": False,
-        "save": False,
-        "save_chk": False,
-        "save_name": "pyscf_obj.pkl",
-        "save_path": None,
-        "gpu": True,
-    }
-    
-    from pymbxas.calculators.pyscf import PySCF_mbxas
-    
-    params = defaults.copy()
-    params.update(kwargs) # Update defaults with user-provided kwargs
+    logger = logging.getLogger(__name__)
+    from pymbxas.calculators.pyscf import PySCFMBXAS
+
+    formula = structure.get_chemical_formula()
+    logger.info("Starting PySCF calculation for %s (sites=%s)", formula, sites)
 
     try:
-        obj = PySCF_mbxas(structure=structure, **params)
-        obj.kernel(to_excite)
+        obj = PySCFMBXAS(
+            structure, calculation=calculation, gs_scf=gs_scf,
+            checkpoint=checkpoint)
+        obj.run(
+            sites, excitation=excitation, fch_scf=fch_scf,
+            xch_scf=xch_scf, runtime=runtime, logging=logging)
+        logger.info("Calculation succeeded for %s (sites=%s)", formula, sites)
         return obj.to_spectra()
-    except Exception as e:
-        print(f"Error during PySCF calculation: {e}")
+    except Exception:
+        logger.exception(
+            "PySCF calculation failed for %s (sites=%s)", formula, sites)
         return None

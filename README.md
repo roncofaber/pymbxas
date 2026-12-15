@@ -1,152 +1,140 @@
-PyMBXAS: Python-based many-body XAS implementation
------------------------------------------------
+# PyMBXAS
 
 [![PyPI version](https://badge.fury.io/py/pymbxas.svg)](https://badge.fury.io/py/pymbxas)
 
-PyMBXAS is a package for setting up, manipulating, running and visualizing Many-Body X-ray Adsorption Spectroscopy (MBXAS) calculations using Python. It has an object-oriented approach to simplify the task of spectra analysis and post-processing.
-PyMBXAS leverages the [PySCF  electronic structure code](https://github.com/pyscf/pyscf) and the [Atomic Simulation Environment (ASE)](https://wiki.fysik.dtu.dk/ase/).
+PyMBXAS calculates molecular K-edge X-ray absorption spectra with PySCF. It combines unrestricted GS, FCH, and optional XCH calculations with determinant-based MBXAS transition amplitudes.
 
-The `MBXASplorer` class implements a Bayesian optimization method that autonoumosly trains a Gaussian Process Regression model to learn the spectra using atomic structures as input. It is still under development, but stay tuned for when it releases!
+Current scope:
 
-### Requirements
+- all-electron molecular UKS and UHF calculations;
+- IBO or Boys localization of degenerate core orbitals;
+- MOM or maxvol constrained-state tracking, with maxvol as the default;
+- HDF5 checkpoints that can be restarted and extended;
+- experimental f2/f3 shake-up, shake-down, and spectator contributions;
+- optional GPU execution through GPU4PySCF.
 
-You need to have both PySCF and ASE installed in your Python environment. If you want to use GPU capabilities make sure to install [gpu4pyscf](https://github.com/pyscf/gpu4pyscf).
+Periodic MBXAS is not supported because the position operator used for transition dipoles is not periodic.
 
-### Installation
-
-You can install the latest stable release of the package by running:
+## Installation
 
 ```bash
 pip install pymbxas
 ```
 
-or if you want the most up to date version:
+Optional features:
 
 ```bash
-pip install git+https://github.com/roncofaber/pymbxas.git
+pip install "pymbxas[plot]"
+pip install "pymbxas[gpu]"
 ```
 
-Alternatively, you can clone the repo and add it to your `PYTHONPATH`.
+Install the development branch with:
 
-### Usage
+```bash
+pip install "git+https://github.com/roncofaber/pymbxas.git@dev"
+```
 
-To run a MBXAS calculation, you just need to set up the PySCF_mbxas object:
+## Quick start
 
 ```python
-import ase 
 import ase.build
-from pymbxas.calculators.pyscf import PySCF_mbxas
 
-# read structure in ASE format
+from pymbxas import CalculationConfig, PySCFMBXAS
+
 structure = ase.build.molecule("H2O")
+theory = CalculationConfig(xc="pbe", basis="def2-svpd")
 
-# set up calculation parameters
-channel   = 1 
-charge    = 0 # charge of system
-spin      = 0 # spin of system
-to_excite = "O" # index(es)/symbols of atom(s) to excite
-basis     = "def2-svpd"
-xc        = "lda"#"b3lyp"
-pbc       = False
+calc = PySCFMBXAS(
+    structure,
+    calculation=theory,
+    checkpoint="water.h5",
+)
+calc.run("O")
 
-# set up object (showing all extra arguments, many are optional)
-obj = PySCF_mbxas(
-    structure    = structure,
-    charge       = charge,
-    spin         = spin,
-    xc           = xc,
-    basis        = basis,
-    pbc          = pbc, # enable PBC or not
-    solvent      = None,  # specify solvent epsilon
-    calc_type    = "UKS", # UKS or UHF
-    do_xch       = True,  # do XCH to align energy
-    loc_type     = "ibo", # localization routine
-    
-    pkl_file     = None, # reload previous calculation from pkl
-    target_dir   = None, # run the calculation in a target dir
-    
-    xas_verbose  = 3,    # verbose level of pymbxas
-    xas_logfile  = "pymbxas.log", # file for mbxas log
-    dft_verbose  = 6,    # verbose level of pyscf
-    dft_logfile  = "pyscf.log", # file for pyscf log
-    dft_output   = False, # print pyscf output or not on terminal
-    
-    print_fchk   = False, # print FCHK files as calculation goes
-    
-    save         = True,  # save object as pkl file
-    save_chk     = False, # save calculation as chkfile
-    save_name    = "pyscf_obj.pkl", # name of saved file
-    save_path    = None, # path of saved object
-    gpu          = False,
-    )
-
-# run calculation (GS + FCH + XCH)
-obj.kernel(to_excite)
-
-# run calculation (GS + FCH + XCH)
-obj.kernel(to_excite)
+energy, intensity = calc.get_mbxas_spectra("O", sigma=0.5)
 ```
 
-Output:
+`run()` calculates the ground state if needed and then runs the requested excitations. Use `run_gs()` for only the ground state or `excite()` to add excitations to an existing ground state.
 
-```console
-[16:01:53] |(I) 
-           |----------------------------------|
-           |                                  |
-           |>>>>>>   Starting PyMBXAS   <<<<<<|
-           |                                  |
-           |       ver   0.5.0 | 11 Nov. 2024 |
-           |----------------------------------|
-        
-[16:01:53] |(I) Started a new GS calculation
-[16:01:56] |(I) GS finished in 2.9 s.
+## Configuration
 
-[16:01:56] |(I) -----> Exciting O  atom # 0 <-----|
-[16:01:56] |(I) >>> Started FCH calculation.
-[16:01:59] |(I) >>>>> FCH finished in 3.0 s.
-[16:01:59] |(I) >>> Started XCH calculation.
-[16:02:02] |(I) >>>>> XCH finished in 2.4 s.
-[16:02:02] |(I) >>> Started MBXAS calculation.
-[16:02:02] |(I) >>>>> MBXAS finished in 0.0 s [✓].
-[16:02:02] |(I) ----- Excitation successful! -----|
+Configuration is separated by responsibility instead of nested at the script level:
 
-[16:02:02] |(I) Saved everything as pyscf_obj.pkl
-[16:02:02] |(I) PyMBXAS finished successfully!
-```
-
-The spectra can then be obtained with:
+| Class | Responsibility |
+|---|---|
+| `CalculationConfig` | Electronic model shared by GS, FCH, and XCH |
+| `SCFConfig` | Solver controls supplied as `gs_scf`, `fch_scf`, or `xch_scf` |
+| `ExcitationConfig` | Spin channel, XCH alignment, and occupation tracking |
+| `RuntimeConfig` | Device and working directory for one execution |
+| `LoggingConfig` | PyMBXAS and raw PySCF logging for one execution |
+| `CheckpointConfig` | Advanced checkpoint and PySCF artifact policy |
 
 ```python
-import matplotlib.pyplot as plt
+from pymbxas import (
+    ExcitationConfig,
+    LoggingConfig,
+    RuntimeConfig,
+    SCFConfig,
+)
 
-E, I = obj.get_mbxas_spectra(to_excite)#, erange=[395, 430], sigma=0.006)
+gs_scf = SCFConfig(max_cycles=120)
+fch_scf = gs_scf.copy().set(mixing_cycles=30)
+xch_scf = fch_scf.copy()
 
-plt.figure()
-plt.plot(E,I)
-plt.show()
+calc = PySCFMBXAS(
+    structure,
+    calculation=theory,
+    gs_scf=gs_scf,
+    checkpoint="calculation.h5",
+)
+calc.run(
+    "O",
+    excitation=ExcitationConfig(occupation="maxvol"),
+    fch_scf=fch_scf,
+    xch_scf=xch_scf,
+    runtime=RuntimeConfig(device="gpu", work_directory="outputs"),
+    logging=LoggingConfig(pyscf_logfile="pyscf.log"),
+)
 ```
 
-Calculations can be stored as pkl files using the dill package. You can then simply reload a calculation doing:
+Configurations support validated `.set()` updates and independent `.copy()` variants. A calculator snapshots its inputs, so changing a template later does not alter an existing calculation.
+
+## Restart and analysis
 
 ```python
-obj = PySCF_mbxas(pkl_file="pyscf_obj.pkl")
+calc = PySCFMBXAS.load("calculation.h5")
+calc.excite("N")
 
+spectra = calc.to_spectra(index=0)
+figure, axes = spectra.plot_mbxas_decomposition(
+    f_order=2,
+    sigma=0.5,
+    erange=(525, 555),
+    show_resolved=True,
+)
 ```
 
-### References
+Calculation checkpoints store the electronic model and the exact GS, FCH, and XCH solver configurations. Pass `checkpoint=None` to disable automatic checkpointing.
 
-Here are some references on the many-body approach to compute the XAS spectra of materials:
+## Documentation
 
-- Yufeng Liang, John Vinson, Sri Pemmaraju, Walter S. Drisdell, Eric L. Shirley, and David Prendergast,  
-*Accurate x-ray spectral predictions: an advanced self-consistent-field approach inspired by many-body perturbation theory*,
-[Phys. Rev. Lett. 118, 096402 (2017)](https://journals.aps.org/prl/abstract/10.1103/PhysRevLett.118.096402).
-- Yufeng Liang and David Prendergast,
-*Quantum many-body effects in x-ray spectra efficiently computed using a basic graph algorithm*,
-[Phys. Rev. B 97, 205127 (2018)](https://journals.aps.org/prb/abstract/10.1103/PhysRevB.97.205127). 
-- Yufeng Liang and David Prendergast,
-*Taming convergence in the determinant approach for x-ray excitation spectra*,
-[Phys. Rev. B 100, 075121 (2019)](https://journals.aps.org/prb/abstract/10.1103/PhysRevB.100.075121).
+- [Architecture: package layout, main objects, files on disk](docs/architecture.md)
+- [Method: calculations, amplitudes, energies, approximations](docs/method.md)
+- [Many-body terms: shake-up, shake-down, spectator channel](docs/many-body.md)
+- [Spectra: arguments, decompositions, comparison with `mbxas-qe`](docs/spectra.md)
+- Examples: [H2O K-edge](examples/h2o_kedge.py), [6fda many-body comparison](examples/6fda_shakeup_compare.py)
+- [Contributing](CONTRIBUTING.md)
 
-### Roadmap
+## Command line
 
-Implement Machine Learning of spectral features. The `mbxasplorer` class implements Gaussian Process Regression to predict XAS spectra of molecules, but is still WIP. In the future, expand the method to interface and help manage multiple DFT codes, expand spectra visualization and analysis capabilities, ...
+```bash
+mbxas structure.xyz --sites O -o spectrum.h5 \
+  --calculation-config '{"xc":"pbe","basis":"def2-svpd"}' \
+  --checkpoint calculation.h5
+```
+
+Run `mbxas --help` for the separate runtime, logging, excitation, and GS/FCH/XCH SCF options.
+
+## References
+
+The method follows Liang and Prendergast, PRL 118, 096402 (2017); PRB 97, 205127 (2018); PRB 100, 075121 (2019); and Roychoudhury and Prendergast, PRB 107, 035146 (2023).

@@ -1,0 +1,88 @@
+# Changelog
+
+Entries describe what changed for someone using the package. Conventions in `AGENTS.md`.
+
+## [Unreleased]
+
+## [0.8.0] - 2026-12-15
+
+### Upgrade notes
+- Regenerate calculation checkpoints written by 0.7.x or earlier.
+- Rerun results stored as `.pkl` files, which can no longer be loaded.
+- Pass the electronic model as `CalculationConfig`, solver settings as `SCFConfig` and excitation settings as `ExcitationConfig`.
+
+### Added
+- Configuration classes for the electronic model, per-state SCF, excitation, runtime, logging and checkpoints, with validated `.set()` and `.copy()`
+- The `mbxas` command line tool is installed with the package
+- Optional install extras `pymbxas[plot]`, `pymbxas[gpu]` and `pymbxas[ml]`
+- Saved calculations can be reopened with `.load()` and continued without repeating the ground state
+- Saved calculations are readable by PySCF as chkfiles
+- `f_order` requests cumulative f1, f2 or f3 spectra
+- `get_mbxas_decomposition()` returns resolved, cumulative, shake-up and shake-down spectra with captured determinant overlap
+- `Spectras` aggregates decompositions across sites as a mean or a sum
+- `print_mbxas_summary()` prints integrated many-body contributions
+- Decompositions can be plotted as cumulative and shake-up/shake-down panels
+- `Spectra` can plot GS-to-FCH orbital rearrangement diagrams for both spins
+- Spectra can omit the photon-energy prefactor with `photon_energy_weighting=False`
+- XCH alignment can use the difference-density reference with `xch_reference="density"`
+- New `Spectra` HDF5 files keep GS orbital energies; older files remain readable
+- Maximum-volume occupation tracking for FCH and XCH on CPU and GPU, optionally after a MOM warm-up
+- Constrained SCF recovers from DIIS stalls with damped, level-shifted DIIS; second-order SCF is opt-in
+- Excitation requests return per-site success, failure and skip outcomes
+- FCH summaries report spin contamination and occupied-subspace drift
+- Logs give multiline summaries of convergence, validation and occupation tracking
+- Raw PySCF logs label each GS, FCH and XCH block
+- The 6fda example accepts any f order, PBE or B3LYP, and writes per-site orbital diagrams
+- Documentation of the package structure, method and spectra in `docs/`
+
+### Changed
+- Calculations use `PySCFMBXAS` with configuration objects and explicit `run_gs()`, `excite()` and `run()` stages
+- Checkpoints store the exact calculation, excitation and per-state SCF configurations; older calculation checkpoints must be regenerated
+- Calculations and spectra are saved as HDF5, and `.pkl` files can no longer be loaded
+- Loading a checkpoint accepts runtime and logging settings only
+- A structure's own periodicity decides whether a calculation is periodic, and periodic calculations raise an error
+- Checkpoint paths are accepted directly and `None` disables checkpointing
+- Reloading a calculation reads orbital coefficients only when they are used
+- Maxvol is the default occupation tracking; MOM and mixed tracking are explicit choices
+- XCH adds its electron to the lowest-energy ordinary FCH virtual
+- The default f1 spectrum includes the spectator channel's zero-order determinant; `f_order=2` adds `20+11` and `f_order=3` adds `30+21+12`
+- Shake-up spectra use the explicit order-resolved determinant amplitudes and adaptive searches of `mbxas-qe`
+- Many-body spectra keep determinant weights instead of being unit-normalized
+- Physical spectra always include shake-up and shake-down configurations
+- Order-2 overlap diagnostics use screened factors
+- `order="auto"` was removed from overlap-stick helpers
+- Intensities include the photon-energy prefactor, using the complete final energy for spectator-assisted transitions
+- Broadened spectra are area-normalized, so integrated intensity no longer depends on `sigma`
+- An unconverged SCF or a collapsed core hole stops the excitation instead of returning a spectrum
+- `do_xch=False` skips the XCH step and returns unaligned energies
+- Verbosity level 5 is the most detailed setting; routine maxvol and screening messages need debug verbosity
+- Fresh calculation logs overwrite old runs, while HDF5 restarts append
+- Run summaries identify partial failures
+- Temporary file cleanup is limited to PySCF scratch files
+- Minimum supported Python is 3.9
+- GitHub is the canonical repository
+
+### Fixed
+- Core holes are identified by overlap with the selected ground-state core orbital
+- Fixed invalid XCH states when the electron-count orbital was already occupied
+- Fixed core orbital identification for non-aufbau occupations
+- Fixed near-degenerate core orbitals being listed twice
+- Fixed the highest core orbital being dropped with a `loc_type` ending in `m`
+- Localization is decided from both spin channels, so alpha excitations no longer skip it
+- Excitations with delocalized core orbitals are skipped instead of left unusable
+- Fixed `gpu=True` having no effect
+- Batch runs no longer request a GPU by default
+- Unknown keywords to the calculator builder and molecule builder raise instead of being ignored
+- Valid PySCF molecule arguments such as `magmom` are accepted
+- Unsupported `loc_type` or `calc_type` raises a clear error
+- Fixed the spectral search omitting valid configurations
+- Full and shake-down spectra use the same screened configurations
+- Fresh calculations no longer append to an older HDF5 file
+- `Spectra.copy()` and `Spectras.copy()` return independent objects
+- The shake-up probability plot no longer clips satellites at negative shifts
+- Failed excitations keep their PySCF output and close their log file
+- Batch and command line failures report the structure, target and full traceback
+- Logger reconfiguration preserves the caller's handlers and closes replaced files
+- Library utilities no longer print errors or discard requested log files
+- Failed temporary-file cleanup logs a warning
+- Invalid geometry metric inputs raise clear errors
