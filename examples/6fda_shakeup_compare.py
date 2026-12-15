@@ -162,8 +162,7 @@ def load_or_calculate(here, output_paths, recalculate, use_gpu, xc, basis,
     obj = PySCFMBXAS(
         structure,
         calculation=CalculationConfig(
-            charge=0, spin=0, xc=xc, basis=basis, method="UKS",
-            localization="ibo"),
+            charge=0, spin=0, xc=xc, basis=basis, method="UKS"),
         gs_scf=scf,
         checkpoint=checkpoint,
     )

@@ -118,6 +118,35 @@ def test_exact_overlap_doubles_match_minor_identity():
         "the matching config's delta_e does not match the expected energy sum"
 
 
+def test_core_orbital_found_when_first_s_shell_is_not_the_core():
+    from pyscf import gto, scf
+    from pymbxas.utils.orbitals import core_orbital_index
+    oxygen = gto.basis.load("def2-svp", "O")
+    s_shells = [shell for shell in oxygen if shell[0] == 0]
+    reordered = s_shells[::-1] + [shell for shell in oxygen if shell[0] != 0]
+    mol = gto.M(atom="O 0 0 0.12; H 0 0.76 -0.48; H 0 -0.76 -0.48",
+                basis={"O": reordered, "H": "def2-svp"}, verbose=0)
+    mf = scf.UHF(mol).run()
+    assert core_orbital_index(mol, mf.mo_coeff[1], mf.mo_occ[1], 0) == 0
+
+
+def test_equivalent_cores_localized_per_element_with_ibo():
+    from pyscf import gto, scf
+    from pymbxas.utils.orbitals import core_orbital_index, localize_core_orbitals
+    mol = gto.M(atom="N 0 0 0; N 0 0 1.1", basis="sto-3g", verbose=0)
+    mf = scf.UHF(mol).run()
+    with pytest.raises(ValueError, match="delocalized"):
+        core_orbital_index(mol, mf.mo_coeff[1], mf.mo_occ[1], 0)
+    mo, localized = localize_core_orbitals(mol, mf.mo_coeff, mf.mo_occ)
+    assert localized == ["N"]
+    assert {core_orbital_index(mol, mo[1], mf.mo_occ[1], atom)
+            for atom in (0, 1)} == {0, 1}
+
+    co = gto.M(atom="C 0 0 0; O 0 0 1.13", basis="sto-3g", verbose=0)
+    mf = scf.UHF(co).run()
+    assert localize_core_orbitals(co, mf.mo_coeff, mf.mo_occ)[1] == []
+
+
 def test_h2o_oxygen_kedge(tmp_path, monkeypatch):
     structure = ase.build.molecule("H2O")
 

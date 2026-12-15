@@ -135,8 +135,7 @@ def test_from_dict_and_set_reject_unknown_fields():
 
 def test_flat_configs_round_trip(tmp_path):
     calculation = CalculationConfig(
-        charge=1, spin=1, xc="pbe", basis="def2-svpd", method="uks",
-        localization="IBO")
+        charge=1, spin=1, xc="pbe", basis="def2-svpd", method="uks")
     runtime = RuntimeConfig(work_directory=tmp_path, device="GPU")
     logging = LoggingConfig(
         pymbxas_verbosity=4, pymbxas_logfile="app.log",
@@ -153,7 +152,6 @@ def test_flat_configs_round_trip(tmp_path):
 
 @pytest.mark.parametrize("factory, kwargs", [
     (CalculationConfig, {"method": "RKS"}),
-    (CalculationConfig, {"localization": "pipek"}),
     (LoggingConfig, {"pyscf_verbosity": True}),
     (CheckpointConfig, {"path": "calculation.data"}),
     (RuntimeConfig, {"device": "cuda"}),

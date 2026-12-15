@@ -4,6 +4,16 @@ Entries describe what changed for someone using the package. Conventions in `AGE
 
 ## [Unreleased]
 
+### Upgrade notes
+- Remove `localization` from `CalculationConfig` calls; core orbitals are always localized with IBO.
+
+### Changed
+- The `localization` setting and Boys localization were removed
+- Only elements with several atoms have their core orbitals localized, each element separately with IBO
+
+### Fixed
+- Core orbitals are found by overlap with a minimal-basis 1s, so core-valence bases such as aug-cc-pCVTZ and pcX work
+
 ## [0.8.0] - 2026-12-15
 
 ### Upgrade notes

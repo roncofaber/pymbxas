@@ -34,8 +34,7 @@ from pymbxas.io.config import (
 from pymbxas.io import h5
 from pymbxas.build.structure import ase_to_mole
 from pymbxas.build.input_pyscf import make_pyscf_calculator
-from pymbxas.utils.orbitals import find_1s_orbitals_pyscf
-from pymbxas.utils.boys import do_localization_pyscf
+from pymbxas.utils.orbitals import localize_core_orbitals
 # from pymbxas.mbxas.broaden import get_mbxas_spectra
 from pymbxas.io.cleanup import remove_tmp_files
 from pymbxas.io.write import write_data_to_fchk
@@ -327,7 +326,7 @@ class PySCFMBXAS:
             self.df_obj = None
 
         # check if localization is needed and run it
-        self._run_localization(self.gs_data, self.calculation.localization)
+        self._run_localization(self.gs_data)
         
         # write output fchk files if using mokit
         if self.checkpoint is not None and self.checkpoint.fchk_files:
@@ -348,66 +347,18 @@ class PySCFMBXAS:
             self.save()
         return
     
-    # run localization procedure
-    def _run_localization(self, dft_calc, loc_type):
-        """
-        Run localization procedure if needed.
-        
-        Parameters:
-        dft_calc: DFT calculation object.
-        loc_type (str): Localization type.
-        
-        Returns:
-        None
-        """
-        
-        # define list of relevant atoms
-        ato_idxs = [cc for cc, ato in enumerate(self.structure) if ato.symbol != "H"]
-        
-        # check for degenerate delocalized orbitals and if necessary, do Boys
-        s1_orbitals = []
-        for ii in [0,1]:
-            s1orb = find_1s_orbitals_pyscf(dft_calc.mol, dft_calc.mo_coeff[ii],
-                                         dft_calc.mo_energy[ii],
-                                         dft_calc.mo_occ[ii], as_list(ato_idxs),
-                                         check_deg=True)
-            s1_orbitals.append(s1orb)
-        
-        # channel is chosen per excitation, not here, so localization must be
-        # decided for both spin channels: skip only if neither is delocalized
-        if all(len(s1orb) <= 1 for s1orb in s1_orbitals):
-            return dft_calc.mo_coeff, False
-
-        # localize up to highest degenerate orbital #TEST
-        if loc_type.endswith("m"):
-            s1_orbitals = [list(range(np.max(orb) + 1)) if orb else orb
-                          for orb in s1_orbitals]
-
-
-        mo_loc = do_localization_pyscf(dft_calc, s1_orbitals, loc_type)
-
-        localization_logger = with_log_context(
-            self.logger, stage="GS localization")
-        localization_logger.info(
-            "%s completed\n%s", loc_type.upper(), format_log_fields({
-                "alpha orbital count": len(s1_orbitals[0]),
-                "beta orbital count": len(s1_orbitals[1]),
-            }))
-        localization_logger.debug(
-            "Localized orbital indices\n%s", format_log_fields({
-                "alpha": s1_orbitals[0],
-                "beta": s1_orbitals[1],
-            }))
-        
+    def _run_localization(self, gs_data):
+        """IBO-localize the cores of elements with several atoms."""
+        mo_loc, localized = localize_core_orbitals(
+            gs_data.mol, gs_data.mo_coeff, gs_data.mo_occ)
+        if not localized:
+            return
+        with_log_context(self.logger, stage="GS localization").info(
+            "IBO completed\n%s", format_log_fields({
+                "localized 1s cores": ", ".join(localized)}))
         self._used_loc = True
-        
-        # update MO coeff if localization was used
-        self.gs_data.mo_coeff_del = self.gs_data.mo_coeff.copy()
-        if self._used_loc:
-            self.gs_data.mo_coeff = mo_loc
-        
-        return
-    
+        gs_data.mo_coeff_del = gs_data.mo_coeff.copy()
+        gs_data.mo_coeff = mo_loc
 
     def _print_fchk_files(self):
 
