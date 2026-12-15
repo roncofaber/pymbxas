@@ -7,7 +7,7 @@ PyMBXAS calculates molecular K-edge X-ray absorption spectra with PySCF. It comb
 Current scope:
 
 - all-electron molecular UKS and UHF calculations;
-- IBO or Boys localization of degenerate core orbitals;
+- core orbitals identified by overlap and localized with IBO when an element has several atoms;
 - MOM or maxvol constrained-state tracking, with maxvol as the default;
 - HDF5 checkpoints that can be restarted and extended;
 - experimental f2/f3 shake-up, shake-down, and spectator contributions;

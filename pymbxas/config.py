@@ -213,7 +213,6 @@ class CalculationConfig(_ConfigTemplate):
     method: str = "UKS"
     solvent: Optional[float] = None
     pbc: Optional[bool] = None
-    localization: str = "ibo"
 
     def __post_init__(self):
         for name in ("charge", "spin"):
@@ -236,19 +235,16 @@ class CalculationConfig(_ConfigTemplate):
                 self, "solvent", _positive_number("solvent", self.solvent))
         if self.pbc is not None and not isinstance(self.pbc, bool):
             raise ValueError("pbc must be a boolean or None")
-        localization = (
-            self.localization.strip().lower()
-            if isinstance(self.localization, str) else None)
-        if localization not in {"ibo", "ibom", "boys", "boysm"}:
-            raise ValueError(
-                "localization must be 'ibo', 'ibom', 'boys', or 'boysm'")
-        object.__setattr__(self, "localization", localization)
 
     def to_dict(self):
         return {item.name: getattr(self, item.name) for item in fields(self)}
 
     @classmethod
     def from_dict(cls, values):
+        # Checkpoints written before core localization became fixed carry it.
+        if isinstance(values, Mapping):
+            values = {key: value for key, value in values.items()
+                      if key != "localization"}
         return cls(**_strict_mapping(cls, values))
 
 

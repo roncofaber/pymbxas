@@ -16,12 +16,12 @@ Every calculation is unrestricted (UKS or UHF) and all-electron. The excited spi
 | FCH, full core hole | $q+1$ | $s \pm 1$ | GS with one 1s electron removed in the excited channel | final-state orbitals, orbital energies, transition dipoles |
 | XCH, excited core hole | $q$ | $s$ | FCH plus one electron in the lowest ordinary empty orbital | absolute energy alignment [6] |
 
-**Core orbitals.** The 1s orbital of the absorbing atom is found from its atomic-orbital character. When atoms of the same element have nearly degenerate 1s orbitals (within 0.1 Ha), the canonical orbitals are delocalized over those atoms. The GS core manifold is then localized with intrinsic bond orbitals (IBO, default) [7] or Boys localization [8], so that each excitation removes an electron from one atom. This is decided once, for both spin channels, before any excitation.
+**Core orbitals.** The 1s orbital of an atom is the occupied orbital with the largest overlap with that atom's 1s function from a fixed minimal basis (PySCF's MINAO), so it does not depend on how the calculation's basis orders or labels its shells. An excitation requires this overlap to be at least 0.9. When an element has several atoms, its canonical 1s orbitals can be delocalized over them (fully, for symmetry-equivalent atoms). The ground-state 1s orbitals of each such element are therefore localized with intrinsic bond orbitals (IBO) [7] in both spin channels: they are rotated only among themselves, leaving valence orbitals and other elements' cores unchanged. This rotation within the occupied space does not change the ground-state determinant; it only defines which orbital receives the core hole.
 
 **Keeping the core hole.** A core-hole state is an excited state, and an unconstrained SCF can relax back to the ground state while still converging cleanly. FCH and XCH therefore choose their occupations at every SCF iteration by comparing the current orbitals with a fixed target. For FCH, the target is the GS orbitals with the core electron removed; for XCH, it is the converged FCH orbitals with the added electron. Three trackers are available:
 
-- `occupation="maxvol"` (default) chooses, among the current orbitals, the occupied set whose determinant overlap with the target occupied space is largest. It starts from the orbitals with the largest projection onto the target, then swaps orbitals in and out while the determinant grows, using the maximum-volume submatrix algorithm [9]. Selecting the subspace as a whole is robust when individual orbitals mix strongly.
-- `occupation="mom"` uses PySCF's maximum overlap method [10], which ranks orbitals one at a time by their projection onto the target.
+- `occupation="maxvol"` (default) chooses, among the current orbitals, the occupied set whose determinant overlap with the target occupied space is largest. It starts from the orbitals with the largest projection onto the target, then swaps orbitals in and out while the determinant grows, using the maximum-volume submatrix algorithm [8]. Selecting the subspace as a whole is robust when individual orbitals mix strongly.
+- `occupation="mom"` uses PySCF's maximum overlap method [9], which ranks orbitals one at a time by their projection onto the target.
 - `occupation="mixed"` applies MOM for the first `mom_warmup_calls` iterations and maxvol afterwards, against the same target. It is meant for comparisons.
 
 The same tracker is used for FCH and XCH and is stored with the excitation.
@@ -72,8 +72,7 @@ with $E_f$ in Hartree. `photon_energy_weighting=False` omits the factor $E_f$. A
 - **Molecules only.** The position operator is not periodic, so periodic structures raise an error.
 - **Basis-limited final states.** The empty orbitals depend on the Gaussian basis. Diffuse functions matter near the edge, and states well above the ionization threshold are a discrete stand-in for the continuum.
 - **Rigid alignment.** XCH fixes the lowest transition; higher transitions inherit the functional's FCH orbital-energy errors.
-- **Reference determinant.** The reference $A$ is built from the converged FCH occupations as they are. No reference reselection is done after SCF; for a molecule at a single k-point, the corresponding energy correction in [11] vanishes.
-- **Hand-tuned core thresholds.** Atomic 1s character (30% of the largest coefficient) and core degeneracy (0.1 Ha) are fixed thresholds without a systematic study.
+- **Reference determinant.** The reference $A$ is built from the converged FCH occupations as they are. No reference reselection is done after SCF; for a molecule at a single k-point, the corresponding energy correction in [10] vanishes.
 - **Truncated many-body expansion.** See [many-body.md](many-body.md).
 
 ## Validation
@@ -89,9 +88,8 @@ with $E_f$ in Hartree. `photon_energy_weighting=False` omits the factor $E_f$. A
 5. Q. Sun et al., *Recent developments in the PySCF program package*, J. Chem. Phys. **153**, 024109 (2020). https://doi.org/10.1063/5.0006074
 6. D. Prendergast, G. Galli, *X-ray absorption spectra of water from first principles calculations*, Phys. Rev. Lett. **96**, 215502 (2006). https://doi.org/10.1103/PhysRevLett.96.215502
 7. G. Knizia, *Intrinsic atomic orbitals: an unbiased bridge between quantum theory and chemical concepts*, J. Chem. Theory Comput. **9**, 4834 (2013). https://doi.org/10.1021/ct400687b
-8. J. M. Foster, S. F. Boys, *Canonical configurational interaction procedure*, Rev. Mod. Phys. **32**, 300 (1960). https://doi.org/10.1103/RevModPhys.32.300
-9. S. A. Goreinov, I. V. Oseledets, D. V. Savostyanov, E. E. Tyrtyshnikov, N. L. Zamarashkin, *How to find a good submatrix*, in *Matrix Methods: Theory, Algorithms and Applications*, World Scientific (2010), pp. 247-256. https://doi.org/10.1142/9789812836021_0015
-10. A. T. B. Gilbert, N. A. Besley, P. M. W. Gill, *Self-consistent field calculations of excited states using the maximum overlap method (MOM)*, J. Phys. Chem. A **112**, 13164 (2008). https://doi.org/10.1021/jp801738f
-11. The MBXAS implementation in Quantum ESPRESSO (`mbxas-qe`), described in [1-3].
+8. S. A. Goreinov, I. V. Oseledets, D. V. Savostyanov, E. E. Tyrtyshnikov, N. L. Zamarashkin, *How to find a good submatrix*, in *Matrix Methods: Theory, Algorithms and Applications*, World Scientific (2010), pp. 247-256. https://doi.org/10.1142/9789812836021_0015
+9. A. T. B. Gilbert, N. A. Besley, P. M. W. Gill, *Self-consistent field calculations of excited states using the maximum overlap method (MOM)*, J. Phys. Chem. A **112**, 13164 (2008). https://doi.org/10.1021/jp801738f
+10. The MBXAS implementation in Quantum ESPRESSO (`mbxas-qe`), described in [1-3].
 
 The molecular amplitude follows the CleaRIXS code by S. Roychoudhury: https://github.com/subhayanroychoudhury/CleaRIXS

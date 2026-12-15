@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Set of functions to work with Boys and give us amazing orbitals.
+Orbital matching, core-orbital identification and core localization.
 
 Created on Thu Jul 13 15:55:09 2023
 
@@ -42,45 +42,73 @@ def match_orbitals_by_overlap(overlap):
     return gs_indices, fch_indices, weights[fch_indices, gs_indices]
 
 
-def find_1s_orbitals_pyscf(molecule, coefficients, energies, occupations,
-                           ato_idxs, check_deg=True):
+def core_orbital_weights(mol, mo_coeff):
+    """Squared overlap of every MO with every atom's minimal-basis 1s.
 
-    # occupied orbitals only
-    occ_idxs = np.where(occupations == 1)[0]
+    Returns an ``(natm, nmo)`` array. The reference 1s functions come from
+    PySCF's MINAO basis, so the result does not depend on how the
+    calculation's basis labels or orders its shells.
+    """
+    from pyscf import gto
 
-    # orbital labels
-    ao_labels = np.array(molecule.ao_labels(fmt=False))
+    reference = gto.M(atom=mol._atom, unit="Bohr", basis="minao",
+                      charge=mol.charge, spin=mol.spin, verbose=0)
+    labels = reference.ao_labels(fmt=False)
+    first_s = [next(k for k, label in enumerate(labels)
+                    if label[0] == atom and label[2] == "1s")
+               for atom in range(reference.natm)]
+    cross = gto.intor_cross("int1e_ovlp", mol, reference)[:, first_s]
+    return (np.asarray(mo_coeff).T @ cross).T ** 2
 
-    orb_list = []
-    for to_excite in ato_idxs:
 
-        symbol = molecule.atom_symbol(to_excite)
+def core_orbital_index(mol, mo_coeff, mo_occ, atom, min_weight=0.9):
+    """Occupied MO with the largest weight on ``atom``'s 1s."""
+    occupied = np.where(np.asarray(mo_occ) == 1)[0]
+    weights = core_orbital_weights(mol, mo_coeff)[atom, occupied]
+    best = int(np.argmax(weights))
+    if weights[best] < min_weight:
+        raise ValueError(
+            f"No localized 1s orbital on atom {atom} ({mol.atom_symbol(atom)}): "
+            f"largest weight {weights[best]:.3f}. The core orbitals are "
+            "delocalized or the basis has no 1s core functions.")
+    return int(occupied[best])
 
-        for cc, orb_idx in enumerate(occ_idxs):
 
-            orb = coefficients.T[orb_idx]
-            # square coeff
-            orb2 = orb**2
+def element_core_orbitals(mol, mo_coeff, mo_occ, atoms):
+    """Occupied MOs spanning the 1s cores of ``atoms``, one per atom."""
+    occupied = np.where(np.asarray(mo_occ) == 1)[0]
+    weights = core_orbital_weights(mol, mo_coeff)[np.asarray(atoms)]
+    selected = occupied[weights[:, occupied].sum(axis=0) > 0.5]
+    if len(selected) != len(atoms):
+        raise ValueError(
+            f"Found {len(selected)} core orbitals for {len(atoms)} "
+            f"{mol.atom_symbol(atoms[0])} atoms")
+    return selected
 
-            # find indexes where orbital has weight
-            rel_idxs = np.where(orb2 > 0.3*np.max(orb2))[0]
 
-            # if isinstance(rel_idxs, cp.ndarray):
-            #     rel_idxs = rel_idxs.get()
+def localize_core_orbitals(mol, mo_coeff, mo_occ):
+    """IBO-localize the 1s cores of every element with several atoms.
 
-            rel_labels = ao_labels[rel_idxs]
-            # there is weight on our orbital of interest
-            if any([all(lab == (to_excite, symbol, "1s", "")) for lab in rel_labels]):
+    Each element's core orbitals are rotated only among themselves; valence
+    orbitals and other elements' cores are unchanged. Returns the new
+    coefficients and the symbols of the localized elements.
+    """
+    from pyscf import lo
 
-                # if not in list add it and all the orbitals with similar energy
-                if orb_idx in orb_list:
-                    continue
+    mo_coeff = np.array(mo_coeff, copy=True)
+    elements = {}
+    for atom in range(mol.natm):
+        if mol.atom_charge(atom) > 1 and mol.atom_nelec_core(atom) == 0:
+            elements.setdefault(mol.atom_symbol(atom), []).append(atom)
 
-                if check_deg:
-                    degenerate_mask = np.abs(energies[occ_idxs] - energies[orb_idx]) < 1e-1
-                    degenerate_orbs = occ_idxs[degenerate_mask]
-                    orb_list.extend(degenerate_orbs.tolist())
-                else:
-                    orb_list.append(orb_idx)
-
-    return sorted(list(set(orb_list)))
+    localized = []
+    for symbol, atoms in elements.items():
+        if len(atoms) < 2:
+            continue
+        for spin in range(mo_coeff.shape[0]):
+            selected = element_core_orbitals(
+                mol, mo_coeff[spin], mo_occ[spin], atoms)
+            mo_coeff[spin][:, selected] = lo.ibo.ibo(
+                mol, mo_coeff[spin][:, selected])
+        localized.append(symbol)
+    return mo_coeff, localized

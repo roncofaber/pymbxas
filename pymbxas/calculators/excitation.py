@@ -22,7 +22,7 @@ from pymbxas.io.config import (
 )
 from pymbxas.build.structure import ase_to_mole
 from pymbxas.build.input_pyscf import make_pyscf_calculator
-from pymbxas.utils.orbitals import find_1s_orbitals_pyscf
+from pymbxas.utils.orbitals import core_orbital_index
 from pymbxas.mbxas.mbxas import core_hole_index, run_MBXAS_pyscf
 
 # pyscf stuff
@@ -130,22 +130,13 @@ class Excitation(object):
         self.output = {}
         self.data   = {}
         
-        # find index of orbital to excite
-        orb_idx = find_1s_orbitals_pyscf(
-                                         gs_data.mol,
-                                         gs_data.mo_coeff[self.channel],
-                                         gs_data.mo_energy[self.channel],
-                                         gs_data.mo_occ[self.channel],
-                                         [ato_idx],
-                                         check_deg=False)
-        
-        # check that the orbitals are not still delocalized
-        if not len(orb_idx) == 1:
-            raise ValueError("Excitation of {:<2} atom #{:>2}: orbital is still delocalized (found {} 1s orbitals).".format(
-                self.symbol, self.ato_idx, len(orb_idx)))
-        
-        # assign index of the orbital to excite
-        self.orb_idx = orb_idx[0]
+        try:
+            self.orb_idx = core_orbital_index(
+                gs_data.mol, gs_data.mo_coeff[self.channel],
+                gs_data.mo_occ[self.channel], ato_idx)
+        except ValueError as error:
+            raise ValueError(
+                f"Excitation of {self.symbol} atom #{self.ato_idx}: {error}") from error
         
     def run(self, structure, gs_data, calculation, runtime, logging_config,
             checkpoint, df_obj, logger):
