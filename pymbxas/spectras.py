@@ -134,7 +134,8 @@ class Spectras():
     def get_mbxas_spectras(self, axis=None, sigma=0.5, npoints=3001, tol=0.01,
                           erange=None, label=None, el_label=None, f_order=1,
                           spectator_order="auto", max_total_order=None,
-                          max_configurations=2_000_000):
+                          max_configurations=2_000_000,
+                          photon_energy_weighting=True):
         if label is None:
             spectras = self.spectras
         else:
@@ -152,7 +153,8 @@ class Spectras():
                                              f_order=f_order,
                                              spectator_order=spectator_order,
                                              max_total_order=max_total_order,
-                                             max_configurations=max_configurations)
+                                             max_configurations=max_configurations,
+                                             photon_energy_weighting=photon_energy_weighting)
 
             E = Et
             I_list.append(I)
@@ -164,7 +166,8 @@ class Spectras():
                           erange=None, label=None, el_label=None, average=True,
                           f_order=1, spectator_order="auto",
                           max_total_order=None,
-                          max_configurations=2_000_000):
+                          max_configurations=2_000_000,
+                          photon_energy_weighting=True):
         
         if erange is None:
             erange=self._erange
@@ -175,7 +178,8 @@ class Spectras():
                                             el_label=el_label, f_order=f_order,
                                             spectator_order=spectator_order,
                                             max_total_order=max_total_order,
-                                            max_configurations=max_configurations)
+                                            max_configurations=max_configurations,
+                                            photon_energy_weighting=photon_energy_weighting)
         
         if average:
             I_list = np.mean(I_list, axis=0)
@@ -187,7 +191,8 @@ class Spectras():
     def get_mbxas_decomposition(
             self, f_order=2, sigma=0.5, npoints=3001, erange=None, tol=0.01,
             label=None, average=True, spectator_order="auto",
-            max_total_order=None, max_configurations=2_000_000):
+            max_total_order=None, max_configurations=2_000_000,
+            photon_energy_weighting=True):
         """Return an aggregate many-body decomposition for this collection.
 
         The returned mapping has the same numerical fields as
@@ -208,7 +213,8 @@ class Spectras():
                 f_order=f_order, sigma=sigma, npoints=npoints, erange=erange,
                 tol=tol, spectator_order=spectator_order,
                 max_total_order=max_total_order,
-                max_configurations=max_configurations)
+                max_configurations=max_configurations,
+                photon_energy_weighting=photon_energy_weighting)
             for spectra in spectras
         ]
         energy = np.asarray(site_data[0]["energy"])

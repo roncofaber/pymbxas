@@ -33,14 +33,16 @@ _MAX_JOINT_ELEMENTS = 500_000
 
 
 def _combine_spin_stick_block(xas_energy, oscillator, spectator_shift,
-                              spectator_probability):
+                              spectator_probability,
+                              photon_energy_weighting=True):
     """Combine spin-factor sticks using the complete final photon energy."""
     joint_energy = (
         np.asarray(xas_energy)[:, None]
         + np.asarray(spectator_shift)[None, :])
-    joint_intensity = (
-        joint_energy * np.asarray(oscillator)[:, None]
-        * np.asarray(spectator_probability)[None, :])
+    weighted = np.asarray(oscillator)[:, None]
+    if photon_energy_weighting:
+        weighted = joint_energy * weighted
+    joint_intensity = weighted * np.asarray(spectator_probability)[None, :]
     return joint_energy, joint_intensity
 
 
@@ -333,13 +335,18 @@ class Spectra():
     def get_mbxas_spectra(self, axis=None, sigma=0.5, npoints=3001, tol=0.01,
                           erange=None, el_label=None, f_order=1,
                           spectator_order="auto", max_total_order=None,
-                          max_configurations=2_000_000):
+                          max_configurations=2_000_000,
+                          photon_energy_weighting=True):
         """Return the spin-complete MBXAS spectrum through a total order.
 
         ``f_order=1`` is f1=10, ``f_order=2`` is cumulative f1+f2 with
         f2=20+11, and ``f_order=3`` also adds f3=30+21+12. By default the
         spectator channel follows the requested f order. Pass
         ``spectator_order=None`` only for an excited-channel diagnostic.
+
+        ``photon_energy_weighting=True`` returns the absorption cross section
+        ``omega * |M|^2``; ``False`` returns ``|M|^2``, the convention of
+        ``mbxas-qe``.
         """
 
         if (not isinstance(f_order, (int, np.integer))
@@ -365,7 +372,8 @@ class Spectra():
                 spectator_order=spectator_order,
                 max_total_order=max_total_order,
                 shakedown_only=False,
-                max_configurations=max_configurations)
+                max_configurations=max_configurations,
+                photon_energy_weighting=photon_energy_weighting)
 
         if el_label is not None:
             idxs        = self._el_labels == el_label
@@ -384,10 +392,12 @@ class Spectra():
         # convert amplitude to intensity: sigma(omega) ~ omega * |M|^2
         # (Eq. 4, PRB 107, 035146), weighted in the same atomic units (Ha)
         # as the amplitude
+        weight = (energies_ha if photon_energy_weighting
+                  else np.ones_like(energies_ha))
         if axis is None:
-            intensities = self.amp2int(amplitude, energies_ha)
+            intensities = self.amp2int(amplitude, weight)
         else:
-            intensities = energies_ha * amplitude[axis]**2
+            intensities = weight * amplitude[axis]**2
 
         erange, spectra = get_mbxas_spectra(energies, intensities,
                                               sigma=sigma, npoints=npoints,
@@ -424,7 +434,8 @@ class Spectra():
                                      max_extra_order, spectator_order,
                                      max_total_order, shakedown_only,
                                      max_configurations,
-                                     return_components=False):
+                                     return_components=False,
+                                     photon_energy_weighting=True):
         """QE-compatible explicit f1/f2/f3-style spectral assembly.
 
         ``max_extra_order`` counts extra particle-hole pairs in the excited
@@ -551,7 +562,8 @@ class Spectra():
                     shift_block = shift[start:stop]
                     probability_block = probability[start:stop]
                     joint_energy, joint_intensity = _combine_spin_stick_block(
-                        energy, oscillator, shift_block, probability_block)
+                        energy, oscillator, shift_block, probability_block,
+                        photon_energy_weighting)
                     window = (
                         (joint_energy >= final_energy_range[0])
                         & (joint_energy <= final_energy_range[1]))
@@ -651,7 +663,7 @@ class Spectra():
         (non-excited) spin channel's own valence relaxation. It supplies the
         spectator factor in PyMBXAS's cross-spin overlap convolution. The
         production spectrum combines these with explicit order-resolved XAS
-        inputs; see dev/shakeup.md. Same
+        inputs; see docs/method.md. Same
         underlying persisted data as _shakeup_sticks
         (mb_overlap/mo_occ/mo_energy for both channels), but built from
         spectator_occ_unocc_indices since this channel keeps its full
@@ -914,7 +926,8 @@ class Spectra():
     def get_mbxas_decomposition(self, f_order=2, sigma=0.5, npoints=3001,
                                 erange=None, tol=0.01,
                                 spectator_order="auto", max_total_order=None,
-                                max_configurations=2_000_000):
+                                max_configurations=2_000_000,
+                                photon_energy_weighting=True):
         """Return resolved and cumulative spectra through ``f_order``.
 
             "energy"      : (npoints,) shared energy grid, eV
@@ -955,7 +968,8 @@ class Spectra():
                     tol=tol, f_order=current_f,
                     spectator_order=spectator_order,
                     max_total_order=current_total_order,
-                    max_configurations=max_configurations)
+                    max_configurations=max_configurations,
+                    photon_energy_weighting=photon_energy_weighting)
                 cumulative[current_f] = intensity
                 shakedown_cumulative[1] = np.zeros_like(intensity)
                 continue
@@ -970,7 +984,8 @@ class Spectra():
                 max_total_order=current_total_order,
                 shakedown_only=False,
                 max_configurations=max_configurations,
-                return_components=True)
+                return_components=True,
+                photon_energy_weighting=photon_energy_weighting)
             cumulative[current_f] = intensity
             shakedown_cumulative[current_f] = down_intensity
 

@@ -439,7 +439,8 @@ class PySCFMBXAS:
     def get_mbxas_spectra(self, ato_idx, axis=None, sigma=0.5, npoints=3001, tol=0.01,
                           erange=None, f_order=1, spectator_order="auto",
                           max_total_order=None,
-                          max_configurations=2_000_000):
+                          max_configurations=2_000_000,
+                          photon_energy_weighting=True):
 
         ato_idxs = atoms_to_indexes(self.structure, ato_idx)
         matched = [i for i, exc in enumerate(self.excitations) if exc.ato_idx in ato_idxs]
@@ -467,7 +468,8 @@ class PySCFMBXAS:
                                                       f_order=f_order,
                                                       spectator_order=spectator_order,
                                                       max_total_order=max_total_order,
-                                                      max_configurations=max_configurations)
+                                                      max_configurations=max_configurations,
+                                                      photon_energy_weighting=photon_energy_weighting)
             intensity_sum = intensity if intensity_sum is None else intensity_sum + intensity
 
         return energy, intensity_sum

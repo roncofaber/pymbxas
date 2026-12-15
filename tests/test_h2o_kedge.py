@@ -200,7 +200,7 @@ def test_h2o_oxygen_kedge(tmp_path, monkeypatch):
     amp_recomputed = det_A * (x[:, uno_fch] - (K @ x[:, occ_fch].T).T)
 
     amp_library = exc.mbxas["absorption"]
-    # Independent restatement of the determinant formula from dev/method.md; do not simplify by calling the library function.
+    # Independent restatement of the determinant formula in docs/method.md; do not simplify by calling the library function.
     assert amp_recomputed.shape == amp_library.shape, f"Amplitude shape mismatch: {amp_recomputed.shape} vs {amp_library.shape}"
 
     max_diff = np.max(np.abs(amp_recomputed - amp_library))
@@ -254,7 +254,7 @@ def test_h2o_oxygen_kedge(tmp_path, monkeypatch):
         "Spectra.amp2int() does not include the omega prefactor"
 
     # PySCFMBXAS.get_mbxas_spectra and Spectra.get_mbxas_spectra must stay
-    # numerically identical (see dev/method.md gotcha on the three
+    # numerically identical (see the AGENTS.md gotcha on the three
     # get_mbxas_spectra implementations).
     E_spectra, I_spectra = spectra_direct.get_mbxas_spectra(erange=[520, 560], sigma=0.5)
     assert np.allclose(E, E_spectra) and np.allclose(I, I_spectra, atol=1e-12), \
@@ -548,6 +548,16 @@ def test_h2o_oxygen_kedge(tmp_path, monkeypatch):
     assert not np.allclose(I_sk, I_none), \
         "f_order=2 should change the spectrum (H2O/O has nonzero f2 intensity)"
     assert np.all(np.isfinite(I_sk))
+
+    # Without photon-energy weighting each stick carries |M|^2 (mbxas-qe's
+    # convention); with a narrow Gaussian the two differ by the photon energy.
+    E_w, I_w = spectra_fields.get_mbxas_spectra(
+        erange=[520, 560], sigma=0.02, f_order=2)
+    _, I_u = spectra_fields.get_mbxas_spectra(
+        erange=[520, 560], sigma=0.02, f_order=2,
+        photon_energy_weighting=False)
+    peak = I_w > 1e-3 * I_w.max()
+    assert np.allclose(I_w[peak], (E_w / Ha)[peak] * I_u[peak], rtol=1e-3)
 
     # The spectator Cartesian product is streamed in bounded blocks. A tiny
     # block cap must be algebraically identical to the normal production cap.
