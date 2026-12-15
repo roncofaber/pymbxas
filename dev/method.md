@@ -249,7 +249,7 @@ passing `spectator_order=None` is a single-channel diagnostic and is not the
 physical default.
 
 **Selectable fixed SCF reference.** Production FCH and XCH calculations use
-the same selected controller: PySCF MOM by default or fixed-reference maxvol
+the same selected controller: fixed-reference maxvol by default or PySCF MOM
 when requested. PyMBXAS builds the spectral occupied reference directly from
 the resulting converged occupations. QE additionally
 supports evolving SCF references and post-SCF reference reselection with an
@@ -322,8 +322,8 @@ shake-up plumbing, and default-off behavior.
 
 Synthetic tests exhaustively validate overlap completeness and normalization,
 the explicit MB2 and MB3 formulas, and constituent-level shake-down selection.
-The molecular integration test validates the all-electron execution path;
-direct numerical comparison to a matched QE calculation remains future work.
+The molecular integration test validates the all-electron execution path. A
+matched H2O comparison against QE is summarized in `dev/shakeup.md`.
 
 ## References
 

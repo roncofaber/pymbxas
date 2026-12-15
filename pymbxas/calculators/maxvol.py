@@ -190,8 +190,7 @@ def maxvol_occ_(mf, reference_coeff, target_occ, tol=0.01, max_iter=100):
 
     This follows the extension pattern of :func:`pyscf.scf.addons.mom_occ`.
     The requested occupied reference subspace remains fixed throughout the
-    SCF. An evolving previous-iteration reference and QE's multi-degree state
-    selection are intentionally outside this isolated first implementation.
+    SCF.
 
     The per-call diagnostics are available as ``mf.get_occ.maxvol_history``.
     """

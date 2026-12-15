@@ -40,9 +40,9 @@ Each entry is one line, under 15 words, and states what changed in observable be
 ## Method invariants
 
 Breaking one silently produces a wrong spectrum, not an error. The method
-invariants are summarized in `AGENTS.md` and derived in `dev/method.md`. The
-experimental satellite path and its current limitations are documented in
-`dev/shakeup.md`. The key established invariants are:
+invariants are listed in `.agents/skills/change-method/SKILL.md` and explained in `docs/method.md`. The
+experimental satellite path is described in `docs/spectra.md`. The key
+established invariants are:
 - Only unrestricted calculations (UKS/UHF).
 - `mo_occ` is 1.0/0.0, not 2.0/0.0; comparisons against `== 1` are load-bearing.
 - Identify the FCH core hole by maximum overlap with the selected GS 1s
@@ -52,4 +52,4 @@ experimental satellite path and its current limitations are documented in
 - Amplitude is shape `(3, n_transitions)` and is squared before broadening.
 - Transition dipoles are origin-independent because both orbitals come from the same FCH calculation.
 
-See `dev/method.md` for the full physics and `dev/architecture.md` for the object graph and persistence design.
+See `docs/method.md` for the physics and `docs/architecture.md` for the object graph and persistence design.

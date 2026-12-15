@@ -69,7 +69,7 @@ def spectator_occ_unocc_indices(gs_mo_occ_channel, fch_mo_occ_channel):
     """Occupied/unoccupied valence orbital indices for the spectator
     (non-excited) spin channel's own overlap-satellite kernel. It supplies
     the spectator factor in PyMBXAS's cross-spin convolution; see
-    dev/shakeup.md for how that differs from mbxas-qe's full construction.
+    docs/spectra.md for how that differs from mbxas-qe.
 
     Unlike occ_unocc_indices, there is no core orbital to remove and no
     core-hole index to drop from the unoccupied set: this channel keeps

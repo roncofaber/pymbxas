@@ -218,28 +218,30 @@ a configuration containing a negative constituent.
 
 QE uses maximum-volume selection in two distinct places. During SCF it can
 replace ordinary occupation assignment with determinant-based tracking against
-reference or previous-iteration orbitals. After SCF, `overlap_binding.f90`
-uses `maxvol_multi` again to enumerate occupied-size GS--FCH reference
-submatrices and their configurational energy costs.
+reference or previous-iteration orbitals. After SCF, `mbxas_para.x` selects
+the occupied-size GS--FCH reference submatrix with an LU-pivoted
+maximum-determinant search (`det_lu_max`) and records each configuration's
+energy cost as `eshift_swap`. Older versions did this in `overlap_binding.f90`
+with `maxvol_multi`; the current workflow no longer builds or calls it.
 
 `pymbxas/calculators/maxvol.py` implements fixed-reference, degree-one UHF/UKS occupation selection through
 PySCF's per-iteration `get_occ` hook. The overlap matrix and linear solves stay
 on NumPy for CPU PySCF or CuPy for GPU4PySCF. Its initial subset comes from
 projection-overlap ranking before determinant-improving swaps because an
 all-electron FCH calculation retains the deliberately empty deep-core orbital;
-QE's core-hole pseudopotential does not. `occupation="maxvol"` applies
-it consistently to production FCH and XCH calculations; `"mom"` remains the
-default and restores the historical path. It does not implement QE's evolving
+QE's core-hole pseudopotential does not. `occupation="maxvol"` is the
+default and applies it consistently to production FCH and XCH calculations;
+`"mom"` restores the historical path. It does not implement QE's evolving
 or two-reference SCF policies.
 
 `pymbxas/mbxas/maxvol.py` remains a tested Sherman–Morrison row-update utility,
-but it is no longer used to choose spectral configurations. QE's
-`maxvol_multi` is used for full occupied-subspace pivot selection in
-`overlap_binding.f90`, not for MB2/MB3 enumeration. Reusing that name for the
+but it is no longer used to choose spectral configurations. QE's post-SCF
+maxvol selection chooses the full occupied-subspace reference; it is not used
+for MB2/MB3 enumeration. Reusing that name for the
 old Python spectral heuristic was scientifically misleading.
 
 PyMBXAS does **not** yet port the post-SCF full-reference pivot selection. It builds
-`A` directly from the MOM occupation labels. QE can instead select a
+`A` directly from the converged FCH occupation labels. QE can instead select a
 better-conditioned occupied-size FCH row subset, track which orbitals were
 swapped into the reference, and carry the corresponding `eshift_swap` into
 spectral energies. This is deferred because changing the reference alters
@@ -247,6 +249,9 @@ spectral energies. This is deferred because changing the reference alters
 performance optimization. A future port must keep reference selection
 separate from spectral candidate screening and validate ordinary, swapped,
 and non-Aufbau cases before becoming the default.
+
+With degree-one selection, QE references `eshift_swap` to the first k-point, so
+it vanishes for a single-k-point molecule and omitting it there is exact.
 
 ## Remaining QE comparison work
 
@@ -260,13 +265,32 @@ applied and tested only after that common factorization.
 
 The remaining comparison work is:
 
-1. port and validate `maxvol_multi` reference selection and `eshift_swap`;
-2. eventually compare matched molecular and periodic calculations after
-   accounting for basis, band-window, k-point, and core-reconstruction effects.
+1. port and validate QE's post-SCF reference selection and `eshift_swap` for
+   multi-k-point or higher-degree cases;
+2. compare matched periodic calculations after accounting for basis,
+   band-window, k-point, and core-reconstruction effects.
 
 Absolute alignment is deliberately outside the current comparison. The
 single-final-state Gaussian broadening and final-energy photon prefactor are
 documented intentional conventions, not unresolved ports.
+
+## H2O benchmark against QE
+
+A matched H2O oxygen K-edge calculation was compared with `mbxas-qe` at commit 1ec4106 (2026-11-24). Both used PBE and the `ase.build.molecule("H2O")` geometry. QE used a 15 Å cubic box, Gamma point, 80 FCH bands, and default cutoffs; PyMBXAS used aug-cc-pVTZ and def2-TZVPD. PyMBXAS spectra used `sigma = sqrt(2) * 0.2` eV and were divided by photon energy to remove the cross-section prefactor before comparison.
+
+| Quantity | QE | PyMBXAS aug-cc-pVTZ | PyMBXAS def2-TZVPD |
+|---|---|---|---|
+| `\|det(A)\|²`, product of both spins | 0.7672 | 0.7668 | 0.7669 |
+| Second f1 peak above the first | 1.80 eV | 1.74 eV | 1.74 eV |
+| First/second f1 peak height | 0.45 | 0.49 | 0.48 |
+| f2/f1, 529.5-625 eV window | 0.139 | 0.154 | 0.184 |
+| f3/f1, same window | 0.0053 | 0.0063 | 0.0040 |
+
+- Per-spin determinants are not comparable. QE's core-hole pseudopotential is spin-symmetric (0.876 in both channels), while PyMBXAS places the hole in one channel (0.854 spectator, 0.899 excited).
+- Above about 5 eV past the edge both codes represent the continuum with discrete states (box states in QE, basis functions in PyMBXAS), so those features are not compared.
+- QE's default `EHIGH=10` ends the spectral grid 10 eV above the highest band and truncates f2 and f3; f3 is exactly zero for H2O at that setting. Use `EHIGH` of at least 40 eV for satellite comparisons.
+- f2/f1 differs between the two Gaussian bases by about as much as between QE and PyMBXAS.
+- The QE numbers come from a gfortran/MPICH rebuild. A run of the same input with the production Intel build agrees on `|det(A)|²` to 2e-5, on the energy alignment to 1e-5 eV, and on f2/f1 to 0.5%.
 
 ## Public interfaces
 
@@ -296,6 +320,5 @@ The implementation is covered by exhaustive small-system tests for overlap
 completeness, determinant normalization, MB2 and MB3 formulas, QE's adaptive
 threshold control flow for MB2, MB3, and spectator doubles, energy-window
 screening, batching invariance, count guards, shake-down selection, and the
-full order-resolved two-spin parity fixture. Molecular
-benchmarks against QE remain desirable, with orbital
-manifold and energy-alignment differences documented explicitly.
+full order-resolved two-spin parity fixture. A matched molecular benchmark
+against QE is summarized below.

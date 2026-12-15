@@ -118,9 +118,9 @@ Calculation checkpoints store the electronic model and the exact GS, FCH, and XC
 
 ## Documentation
 
-- [Method, conventions, and approximations](dev/method.md)
-- [Shake-up, shake-down, and comparison with `mbxas-qe`](dev/shakeup.md)
-- [Architecture, configuration lifecycle, GPU path, and HDF5 schema](dev/architecture.md)
+- [Architecture: package layout, main objects, files on disk](docs/architecture.md)
+- [Method: calculations, amplitudes, energies, approximations](docs/method.md)
+- [Spectra: many-body orders, broadening, decompositions, comparison with `mbxas-qe`](docs/spectra.md)
 - [6fda production example](examples/6fda_shakeup_compare.py)
 - [Contributing](CONTRIBUTING.md)
 

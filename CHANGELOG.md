@@ -23,6 +23,8 @@ Entries describe what changed for someone using the package. Conventions in `AGE
 - `Spectra.print_mbxas_summary()` prints integrated many-body contributions
 - MBXAS decomposition data report captured determinant overlap by total order
 - Optional `pymbxas[plot]` extra adds `pymbxas.plotting.plot_mbxas_decomposition()` for a ready-made many-body comparison figure
+- Spectra can omit the photon-energy prefactor with `photon_energy_weighting=False`
+- Documentation of the package structure, method, and spectra in `docs/`
 - HDF5 file creation, file reads, and SCF snapshot writes now log at debug level
 - `spectator_order` on `get_mbxas_spectra` adds shake-up satellites from the non-excited spin channel's own valence relaxation
 - MBXAS decomposition data report the overlap `shakedown_fraction`

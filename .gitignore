@@ -2,6 +2,12 @@
 *.pkl
 *.png
 
+# agent notes and local development references
+dev/
+docs/superpowers/
+.superpowers/
+.claude/
+
 ## AUTO GENERATED
 # Byte-compiled / optimized / DLL files
 __pycache__/

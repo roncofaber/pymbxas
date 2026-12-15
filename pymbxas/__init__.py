@@ -3,7 +3,7 @@
 PyMBXAS implements an unrestricted GS -> FCH -> optional XCH Delta-SCF
 workflow and the one-body core-hole-basis determinant amplitude. Optional
 shake-up and spectator-spin arguments add explicit order-resolved determinant
-amplitudes and spectator overlaps; see ``dev/shakeup.md`` in the source
+amplitudes and spectator overlaps; see ``docs/spectra.md`` in the source
 distribution for their scientific scope.
 
 The primary calculation entry point is
