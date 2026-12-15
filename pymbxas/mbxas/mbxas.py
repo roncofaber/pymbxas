@@ -115,7 +115,27 @@ def build_A_K(mb_overlap_channel, occ_idxs_fch, occ_idxs_gs, uno_idxs_fch):
     return AMat, ADet, KMat, APrimeMat
 
 # Function to run MBXAS of pyscf calculators
-def run_MBXAS_pyscf(mol, gs_calc, fch_calc, gs_orb_idx, channel=1, xch_calc=None):
+def xch_reference_energy(fch_calc, xch_calc, channel, basis_overlap):
+    """FCH-Hamiltonian energy of the XCH-FCH difference density.
+
+    Returns Tr[dP F_FCH] / Tr[dP S] with dP = P_XCH - P_FCH in the excited
+    channel and F_FCH = S C diag(eps) C^T S, so it reduces to the FCH LUMO
+    energy when XCH only fills that orbital.
+    """
+    def density(calc):
+        coeff = np.asarray(calc.mo_coeff[channel])
+        occupied = coeff[:, np.asarray(calc.mo_occ[channel]) == 1]
+        return occupied @ occupied.T
+
+    coeff = np.asarray(fch_calc.mo_coeff[channel])
+    energy = np.asarray(fch_calc.mo_energy[channel])
+    fock = basis_overlap @ (coeff * energy) @ coeff.T @ basis_overlap
+    delta = density(xch_calc) - density(fch_calc)
+    return float(np.sum(delta * fock) / np.sum(delta * basis_overlap))
+
+
+def run_MBXAS_pyscf(mol, gs_calc, fch_calc, gs_orb_idx, channel=1, xch_calc=None,
+                    xch_reference="lumo"):
     try:
         from pyscf.pbc.gto import Cell
     except ImportError:
@@ -173,7 +193,14 @@ def run_MBXAS_pyscf(mol, gs_calc, fch_calc, gs_orb_idx, channel=1, xch_calc=None
 
     # Optional: Correct energies with exchange-correlation calculation
     if xch_calc is not None:
-        energies += xch_calc.e_tot - gs_calc.e_tot - np.min(energies)
+        if xch_reference == "lumo":
+            reference = np.min(energies)
+        elif xch_reference == "density":
+            reference = xch_reference_energy(
+                fch_calc, xch_calc, channel, basis_overlap)
+        else:
+            raise ValueError("xch_reference must be 'lumo' or 'density'")
+        energies += xch_calc.e_tot - gs_calc.e_tot - reference
 
     # Return results
     return energies, absorption, mb_overlap, dipole_KS, basis_overlap

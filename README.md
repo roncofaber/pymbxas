@@ -120,7 +120,8 @@ Calculation checkpoints store the electronic model and the exact GS, FCH, and XC
 
 - [Architecture: package layout, main objects, files on disk](docs/architecture.md)
 - [Method: calculations, amplitudes, energies, approximations](docs/method.md)
-- [Spectra: many-body orders, broadening, decompositions, comparison with `mbxas-qe`](docs/spectra.md)
+- [Many-body terms: shake-up, shake-down, spectator channel](docs/many-body.md)
+- [Spectra: arguments, decompositions, comparison with `mbxas-qe`](docs/spectra.md)
 - Examples: [H2O K-edge](examples/h2o_kedge.py), [6fda many-body comparison](examples/6fda_shakeup_compare.py)
 - [Contributing](CONTRIBUTING.md)
 

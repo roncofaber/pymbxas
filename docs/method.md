@@ -1,72 +1,97 @@
 # Method
 
-PyMBXAS follows the determinant approach of Liang and Prendergast (PRL 118, 096402, 2017; PRB 97, 205127, 2018; PRB 100, 075121, 2019) in the core-hole orbital basis of Roychoudhury and Prendergast (PRB 107, 035146, 2023). Removing a core electron changes the potential felt by every other electron, so the final state is not a single determinant of ground-state orbitals. MBXAS accounts for this valence relaxation through many-electron overlaps between the ground-state determinant and core-excited determinants.
+PyMBXAS computes molecular K-edge X-ray absorption spectra with the many-body determinant formalism of Liang, Prendergast and coworkers [1-4], using all-electron Gaussian-basis ΔSCF calculations from PySCF [5]. This page covers the self-consistent states and the main (f1) spectrum. Shake-up satellites and the other many-body terms are in [many-body.md](many-body.md).
 
-## The three calculations
+## Physical picture
 
-Every calculation is unrestricted (UKS or UHF) and all-electron.
+In a one-electron picture, absorption promotes a core electron into an empty orbital. In reality, the remaining electrons relax around the core hole, so the final state is not a single determinant of ground-state orbitals. MBXAS writes the initial state as the ground-state Slater determinant and each final state as a Slater determinant of orbitals relaxed in the presence of the core hole. The transition amplitude is the dipole matrix element between these two non-orthogonal determinants. Relaxation enters through determinant overlaps. It moves intensity out of the main line into satellites, and it changes the relative heights of the main peaks.
 
-| State | Charge | Occupation | Used for |
-|---|---|---|---|
-| GS, ground state | `q` | aufbau | the initial determinant, shared by all excitations |
-| FCH, full core hole | `q + 1` | one core electron removed in the excited spin channel | final-state orbitals, orbital energies, transition dipoles |
-| XCH, excited core hole | `q` | FCH plus one electron in the lowest ordinary empty orbital | absolute energy alignment only |
+## The self-consistent states
 
-The excited spin channel defaults to beta (`channel=1`); alpha is also supported.
+Every calculation is unrestricted (UKS or UHF) and all-electron. The excited spin channel is beta by default (`channel=1`); alpha is also supported.
 
-**Keeping the core hole.** A core-hole state is an excited state, and an unconstrained SCF can relax back to the ground state while still converging cleanly. FCH and XCH therefore track their occupations against a fixed target: the GS orbitals with the core electron removed for FCH, and the FCH orbitals with the added electron for XCH. The default tracker (`occupation="maxvol"`) chooses the occupied orbitals that together have the largest determinant overlap with the target. `"mom"` (maximum overlap method, orbital by orbital) and `"mixed"` (MOM first, then maxvol) are available for comparison. After convergence PyMBXAS checks that the core hole is still present and fails the excitation if it is not.
+| State | Charge | Spin | Occupation | Used for |
+|---|---|---|---|---|
+| GS, ground state | $q$ | $s$ | aufbau | initial determinant, shared by all excitations |
+| FCH, full core hole | $q+1$ | $s \pm 1$ | GS with one 1s electron removed in the excited channel | final-state orbitals, orbital energies, transition dipoles |
+| XCH, excited core hole | $q$ | $s$ | FCH plus one electron in the lowest ordinary empty orbital | absolute energy alignment [6] |
 
-**Finding the core hole.** The empty FCH orbital with the largest overlap with the selected GS core orbital is the core hole. Its position in the orbital list is not used, because constrained occupations need not follow energy order.
+**Core orbitals.** The 1s orbital of the absorbing atom is found from its atomic-orbital character. When atoms of the same element have nearly degenerate 1s orbitals (within 0.1 Ha), the canonical orbitals are delocalized over those atoms. The GS core manifold is then localized with intrinsic bond orbitals (IBO, default) [7] or Boys localization [8], so that each excitation removes an electron from one atom. This is decided once, for both spin channels, before any excitation.
 
-**Equivalent atoms.** When several atoms of the same element have nearly degenerate 1s orbitals, those orbitals are delocalized over the atoms. The GS core orbitals are then localized (IBO by default, or Boys) before any excitation, so each excitation targets one atom.
+**Keeping the core hole.** A core-hole state is an excited state, and an unconstrained SCF can relax back to the ground state while still converging cleanly. FCH and XCH therefore choose their occupations at every SCF iteration by comparing the current orbitals with a fixed target. For FCH, the target is the GS orbitals with the core electron removed; for XCH, it is the converged FCH orbitals with the added electron. Three trackers are available:
+
+- `occupation="maxvol"` (default) chooses, among the current orbitals, the occupied set whose determinant overlap with the target occupied space is largest. It starts from the orbitals with the largest projection onto the target, then swaps orbitals in and out while the determinant grows, using the maximum-volume submatrix algorithm [9]. Selecting the subspace as a whole is robust when individual orbitals mix strongly.
+- `occupation="mom"` uses PySCF's maximum overlap method [10], which ranks orbitals one at a time by their projection onto the target.
+- `occupation="mixed"` applies MOM for the first `mom_warmup_calls` iterations and maxvol afterwards, against the same target. It is meant for comparisons.
+
+The same tracker is used for FCH and XCH and is stored with the excitation.
+
+**Convergence and validation.** FCH and XCH first run ordinary DIIS. If that fails, a second attempt restarts from the lowest-gradient orbitals seen so far, with damping, a short delay before DIIS and a virtual level shift. Both attempts keep applying the occupation tracker. Second-order (Newton) SCF is available with `SCFConfig(second_order=True)` but is off by default, because it holds the occupation fixed and can drift to another state. After convergence, PyMBXAS checks the electron counts, $\langle S^2\rangle$, the overlap of the core hole with the selected GS core orbital, and the determinant overlap and smallest singular value between the FCH occupied space and its target. For XCH it also checks the overlap of the added electron's orbital with the intended FCH virtual. An unconverged SCF or a lost core hole fails the excitation.
+
+**Finding the hole in the FCH solution.** The core hole is the empty FCH orbital with the largest overlap with the selected GS core orbital. The ordinary virtual orbitals are all other empty FCH orbitals. Positions in the orbital list are never used, because constrained occupations need not follow energy order.
 
 ## Transition amplitude
 
-With `S` the overlap between FCH and GS orbitals:
+All overlaps and dipoles below are in the excited spin channel. Let $h$ be the FCH core hole, $i$ the occupied FCH orbitals, $f$ the ordinary empty FCH orbitals, and $n$ the occupied GS orbitals without the excited core orbital. With $S$ the overlap matrix between FCH and GS orbitals,
 
-```text
-A = S[FCH occupied, GS occupied]     (GS core orbital and FCH core hole excluded)
-A' = S[FCH empty, GS occupied]
-K = A' A^-1
-M_f = det(A) [ <f|r|h> - sum_i K[f,i] <i|r|h> ]
-```
+$$A = S_{in}, \qquad A' = S_{fn}, \qquad K = A' A^{-1}.$$
 
-`h` is the core hole, `i` runs over occupied FCH orbitals, and `f` is a final empty FCH orbital. All dipole matrix elements use FCH orbitals only, which are mutually orthogonal, so the result does not depend on the choice of origin. `det(A)` measures how much the relaxed valence determinant overlaps the ground state; it scales the whole spectrum.
+$A$ is square, because FCH has one electron fewer than GS in this channel. $\det A$ is the overlap of the relaxed valence determinant with the unrelaxed one. Each row of $K$ describes how an empty FCH orbital is represented in the GS occupied space. The one-body amplitude for a transition into orbital $f$ and Cartesian component $x$ is [4]
+
+$$M_{x,f} = \det A \left( \langle f | x | h \rangle - \sum_i K_{f i} \langle i | x | h \rangle \right).$$
+
+Every dipole matrix element involves two orbitals of the same FCH calculation, which are orthogonal. The amplitude therefore does not depend on the origin of coordinates.
+
+The other spin channel has no hole. Its own overlap matrix $A_\text{s}$ (spectator) contributes the factor $|\det A_\text{s}|^2$ to every intensity of the main spectrum. Its excitations are described in [many-body.md](many-body.md).
 
 ## Energies
 
-Transition energies are FCH orbital energies of the final orbitals. When XCH is enabled they are shifted rigidly so that the lowest one equals `E_XCH - E_GS`, the total-energy difference for the lowest core excitation. Without XCH the energies are unaligned orbital energies.
+The transition energy into $f$ is the FCH orbital energy $\varepsilon_f$, shifted rigidly when XCH is enabled:
 
-Internally all energies are in Hartree and amplitudes in atomic units; conversion to eV happens only when spectra are returned.
+$$E_f = \varepsilon_f + (E_\text{XCH} - E_\text{GS}) - \min_{f'} \varepsilon_{f'}.$$
 
-## Intensity
+The lowest transition therefore sits exactly at the ΔSCF excitation energy $E_\text{XCH} - E_\text{GS}$, and the spacing of the others comes from the FCH orbital energies. Without XCH, the energies are the unshifted FCH orbital energies. Energies are kept in Hartree internally and converted to eV only in returned spectra.
 
-The isotropic intensity of a transition is
+`ExcitationConfig(xch_reference="density")` replaces the FCH LUMO energy $\min_{f'} \varepsilon_{f'}$ above by the FCH-Hamiltonian energy of the density change from FCH to XCH,
 
-```text
-I_f = E_f * mean over x, y, z of |M_f|^2
-```
+$$\varepsilon_\text{ref} = \frac{\mathrm{Tr}\left[(P_\text{XCH} - P_\text{FCH})\, F_\text{FCH}\right]}{\mathrm{Tr}\left[(P_\text{XCH} - P_\text{FCH})\, S\right]},$$
 
-which is the absorption cross section `sigma(omega) ~ omega |M|^2`. The Cartesian mean (not the sum) is the orientation average. When a valence excitation in the other spin channel accompanies the core excitation, `E_f` is the full final energy including that excitation. Pass `photon_energy_weighting=False` to any spectrum method to drop the `E_f` factor and obtain `|M|^2` sticks.
+where $P$ are density matrices and $F_\text{FCH}$ is the FCH Fock matrix in the excited channel. If the XCH electron only filled the FCH LUMO, the two references would coincide. In practice the added electron's orbital and the other orbitals relax, and the reference sits higher: for H2O with PBE it is about 0.5 eV above the FCH LUMO, which moves the whole spectrum down by the same amount. The default remains `"lumo"`, which places the first transition exactly at the ΔSCF energy.
 
-## Many-body orders
+## Intensity and broadening
 
-The spectrum is organized by the number of extra valence electron-hole pairs created alongside the core excitation, in either spin channel. Writing `ij` for `i` extra pairs in the excited channel and `j` in the other (spectator) channel:
+The isotropic stick intensity is the absorption cross section $\sigma(\omega) \propto \omega |M|^2$ [4], averaged over orientations:
 
-- f1 = `10`: the main transitions, including the spectator channel's zero-order overlap `|det(A_spectator)|^2`;
-- f2 = `20 + 11`: one extra pair (shake-up satellites);
-- f3 = `30 + 21 + 12`: two extra pairs.
+$$I_f = E_f \cdot \tfrac{1}{3} \sum_{x} |M_{x,f}|^2 \cdot |\det A_\text{s}|^2,$$
 
-Configurations containing a promotion to a lower energy are labeled shake-down. They are part of the physical spectrum and are reported separately only in decompositions. f2 and f3 use energy-windowed adaptive searches over configurations; higher orders are possible but enumerated exhaustively, so keep them small. Shake-up support is experimental.
+with $E_f$ in Hartree. `photon_energy_weighting=False` omits the factor $E_f$. A spectrum is the sum of unit-area Gaussians of standard deviation `sigma` centered at each stick and scaled by its intensity, so the integrated intensity does not depend on `sigma`. Each Gaussian is truncated at six standard deviations.
 
 ## Scope and approximations
 
-- K-edges only, with all-electron basis sets; ECP bases and L-edges are not supported.
-- Molecules only. Periodic systems raise an error because the position operator is not periodic.
-- Final states are limited by the Gaussian basis. Diffuse functions matter near the edge, and states well above the ionization threshold are a discrete stand-in for the continuum.
-- XCH fixes only the lowest transition; spacing between higher transitions comes from FCH orbital energies.
-- Many-body orders are truncated at the requested `f_order`.
+- **K-edges with all-electron bases.** The 1s orbital is identified by its atomic-orbital label, so ECP bases and L-edges are not supported.
+- **Molecules only.** The position operator is not periodic, so periodic structures raise an error.
+- **Basis-limited final states.** The empty orbitals depend on the Gaussian basis. Diffuse functions matter near the edge, and states well above the ionization threshold are a discrete stand-in for the continuum.
+- **Rigid alignment.** XCH fixes the lowest transition; higher transitions inherit the functional's FCH orbital-energy errors.
+- **Reference determinant.** The reference $A$ is built from the converged FCH occupations as they are. No reference reselection is done after SCF; for a molecule at a single k-point, the corresponding energy correction in [11] vanishes.
+- **Hand-tuned core thresholds.** Atomic 1s character (30% of the largest coefficient) and core degeneracy (0.1 Ha) are fixed thresholds without a systematic study.
+- **Truncated many-body expansion.** See [many-body.md](many-body.md).
 
 ## Validation
 
-`tests/test_h2o_kedge.py` runs a full H2O oxygen K-edge and checks convergence, core-hole retention, determinant conditioning, alignment, origin independence, and the many-body assembly. `tests/test_shakeup.py` checks the determinant expansions exhaustively on small synthetic cases, and `tests/test_qe_order_parity.py` checks every order-resolved term against an independent implementation of the `mbxas-qe` formulas. A numerical comparison with `mbxas-qe` is summarized in [spectra.md](spectra.md#comparing-with-mbxas-qe).
+`tests/test_h2o_kedge.py` runs a complete H2O oxygen K-edge (LDA/def2-SVPD). It checks convergence, retention of the core hole (overlap 0.9999 with the GS 1s, 99% O 1s character), the conditioning of $A$ ($\det A \approx 0.949$, condition number $\approx 1.02$), an independent reconstruction of the amplitude, the alignment, and origin independence. `tests/test_shakeup.py` and `tests/test_qe_order_parity.py` check the many-body algebra. A comparison with the plane-wave implementation is in [spectra.md](spectra.md#comparing-with-mbxas-qe).
+
+## References
+
+1. Y. Liang, J. Vinson, S. Pemmaraju, W. S. Drisdell, E. L. Shirley, D. Prendergast, *Accurate x-ray spectral predictions: an advanced self-consistent-field approach inspired by many-body perturbation theory*, Phys. Rev. Lett. **118**, 096402 (2017). https://doi.org/10.1103/PhysRevLett.118.096402
+2. Y. Liang, D. Prendergast, *Quantum many-body effects in x-ray spectra efficiently computed using a basic graph algorithm*, Phys. Rev. B **97**, 205127 (2018). https://doi.org/10.1103/PhysRevB.97.205127
+3. Y. Liang, D. Prendergast, *Taming convergence in the determinant approach for x-ray excitation spectra*, Phys. Rev. B **100**, 075121 (2019). https://doi.org/10.1103/PhysRevB.100.075121
+4. S. Roychoudhury, D. Prendergast, *Efficient core-excited state orbital perspective on calculating x-ray absorption transitions in determinant framework*, Phys. Rev. B **107**, 035146 (2023). https://doi.org/10.1103/PhysRevB.107.035146
+5. Q. Sun et al., *Recent developments in the PySCF program package*, J. Chem. Phys. **153**, 024109 (2020). https://doi.org/10.1063/5.0006074
+6. D. Prendergast, G. Galli, *X-ray absorption spectra of water from first principles calculations*, Phys. Rev. Lett. **96**, 215502 (2006). https://doi.org/10.1103/PhysRevLett.96.215502
+7. G. Knizia, *Intrinsic atomic orbitals: an unbiased bridge between quantum theory and chemical concepts*, J. Chem. Theory Comput. **9**, 4834 (2013). https://doi.org/10.1021/ct400687b
+8. J. M. Foster, S. F. Boys, *Canonical configurational interaction procedure*, Rev. Mod. Phys. **32**, 300 (1960). https://doi.org/10.1103/RevModPhys.32.300
+9. S. A. Goreinov, I. V. Oseledets, D. V. Savostyanov, E. E. Tyrtyshnikov, N. L. Zamarashkin, *How to find a good submatrix*, in *Matrix Methods: Theory, Algorithms and Applications*, World Scientific (2010), pp. 247-256. https://doi.org/10.1142/9789812836021_0015
+10. A. T. B. Gilbert, N. A. Besley, P. M. W. Gill, *Self-consistent field calculations of excited states using the maximum overlap method (MOM)*, J. Phys. Chem. A **112**, 13164 (2008). https://doi.org/10.1021/jp801738f
+11. The MBXAS implementation in Quantum ESPRESSO (`mbxas-qe`), described in [1-3].
+
+The molecular amplitude follows the CleaRIXS code by S. Roychoudhury: https://github.com/subhayanroychoudhury/CleaRIXS

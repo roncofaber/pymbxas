@@ -192,6 +192,28 @@ def test_h2o_oxygen_kedge(tmp_path, monkeypatch):
     cond_A = np.linalg.cond(A)
     assert cond_A < 2, f"Matrix A ill-conditioned: cond(A) = {cond_A:.3f} > 2"
 
+    # The density XCH reference reduces to the FCH LUMO when XCH only fills
+    # that orbital, and shifts the whole spectrum rigidly otherwise.
+    from types import SimpleNamespace
+    from pymbxas.mbxas.mbxas import run_MBXAS_pyscf, xch_reference_energy
+    fch_cpu, xch_cpu, gs_cpu = fch.to_cpu(), xch.to_cpu(), gs.to_cpu()
+    virtual = np.where(fch_cpu.mo_occ[ch] == 0)[0][1:]
+    lumo = virtual[np.argmin(fch_cpu.mo_energy[ch][virtual])]
+    filled = np.array(fch_cpu.mo_occ, copy=True)
+    filled[ch, lumo] = 1
+    only_lumo = SimpleNamespace(mo_coeff=fch_cpu.mo_coeff, mo_occ=filled)
+    assert np.isclose(
+        xch_reference_energy(fch_cpu, only_lumo, ch, S),
+        fch_cpu.mo_energy[ch][lumo], atol=1e-10)
+    e_lumo, *_ = run_MBXAS_pyscf(
+        gs.mol, gs_cpu, fch_cpu, exc.orb_idx, channel=ch, xch_calc=xch_cpu)
+    e_density, *_ = run_MBXAS_pyscf(
+        gs.mol, gs_cpu, fch_cpu, exc.orb_idx, channel=ch, xch_calc=xch_cpu,
+        xch_reference="density")
+    reference = xch_reference_energy(fch_cpu, xch_cpu, ch, S)
+    assert np.allclose(
+        e_lumo - e_density, reference - fch_cpu.mo_energy[ch][lumo], atol=1e-12)
+
     uno_fch = np.where(fch.mo_occ[ch] == 0)[0][1:]
     Ap = (fch.mo_coeff[ch].T @ S @ gs.mo_coeff[ch])[np.ix_(uno_fch, occ_gs)]
     K = Ap @ np.linalg.inv(A)

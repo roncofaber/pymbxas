@@ -55,6 +55,21 @@ class OccupationMethod(str, Enum):
                 "occupation must be 'mom', 'maxvol', or 'mixed'") from error
 
 
+class XCHReference(str, Enum):
+    LUMO = "lumo"
+    DENSITY = "density"
+
+    @classmethod
+    def normalize(cls, value):
+        if isinstance(value, cls):
+            return value
+        try:
+            return cls(str(value).lower())
+        except ValueError as error:
+            raise ValueError(
+                "xch_reference must be 'lumo' or 'density'") from error
+
+
 class Device(str, Enum):
     CPU = "cpu"
     GPU = "gpu"
@@ -243,6 +258,7 @@ class ExcitationConfig(_ConfigTemplate):
 
     channel: SpinChannel = SpinChannel.BETA
     xch: bool = True
+    xch_reference: XCHReference = XCHReference.LUMO
     occupation: OccupationMethod = OccupationMethod.MAXVOL
     mom_warmup_calls: int = 2
 
@@ -250,6 +266,8 @@ class ExcitationConfig(_ConfigTemplate):
         object.__setattr__(self, "channel", SpinChannel.normalize(self.channel))
         if not isinstance(self.xch, bool):
             raise ValueError("xch must be a boolean")
+        object.__setattr__(
+            self, "xch_reference", XCHReference.normalize(self.xch_reference))
         object.__setattr__(
             self, "occupation", OccupationMethod.normalize(self.occupation))
         try:
@@ -267,6 +285,7 @@ class ExcitationConfig(_ConfigTemplate):
         return {
             "channel": self.channel.value,
             "xch": self.xch,
+            "xch_reference": self.xch_reference.value,
             "occupation": self.occupation.value,
             "mom_warmup_calls": self.mom_warmup_calls,
         }

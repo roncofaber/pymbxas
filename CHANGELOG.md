@@ -17,6 +17,7 @@ Entries describe what changed for someone using the package. Conventions in `AGE
 - Decompositions can be plotted as cumulative and shake-up/shake-down panels
 - `Spectra` can plot GS-to-FCH orbital rearrangement diagrams for both spins
 - Spectra can omit the photon-energy prefactor with `photon_energy_weighting=False`
+- XCH alignment can use the difference-density reference with `xch_reference="density"`
 - New `Spectra` HDF5 files keep GS orbital energies; older files remain readable
 - Maximum-volume occupation tracking for FCH and XCH on CPU and GPU, optionally after a MOM warm-up
 - Constrained SCF recovers from DIIS stalls with damped, level-shifted DIIS; second-order SCF is opt-in

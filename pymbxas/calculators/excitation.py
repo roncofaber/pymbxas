@@ -559,7 +559,8 @@ class Excitation(object):
         xch_data = self.data["xch"].to_cpu() if "xch" in self.data else None
         energies, absorption, mb_ovlp, dip_KS, b_ovlp = run_MBXAS_pyscf(
             gs_data.mol, gs_data.to_cpu(), self.data["fch"].to_cpu(),
-            self.orb_idx, channel=self.channel, xch_calc=xch_data)
+            self.orb_idx, channel=self.channel, xch_calc=xch_data,
+            xch_reference=self.config.xch_reference.value)
 
         self.mbxas = {
             "energies"   : energies,

@@ -16,7 +16,7 @@ Read `docs/method.md` first. Breaking one of these gives a wrong spectrum, not a
 - **Localization** of degenerate cores is decided once at the GS stage and checks both spin channels.
 - **Units.** Hartree internally; eV only in `Spectra` outputs and `get_mbxas_spectra`. Nothing in `mbxas/` returns eV.
 - **Amplitude, not intensity.** `absorption` has shape `(3, n_transitions)`. Intensity is `E * mean_xyz(|M|^2)` with `E` in Hartree; the mean, not the sum. `photon_energy_weighting=False` drops `E`. Spectator-assisted sticks use the complete final energy for both position and weight.
-- **XCH alignment** shifts FCH virtual energies so the lowest sits at `E_XCH - E_GS`; the electron added in XCH must be that orbital.
+- **XCH alignment** shifts FCH virtual energies by `E_XCH - E_GS - ref`. With the default `xch_reference="lumo"`, `ref` is the lowest ordinary FCH virtual and the electron added in XCH must be that orbital; `"density"` uses `Tr[dP F_FCH]/Tr[dP S]`.
 - **Origin independence.** Dipoles use orbitals from one FCH calculation only. Mixing orbitals from different SCF runs breaks it.
 - **Many-body orders.** Default f1 = `10` includes the spectator zero-order determinant; `f_order=2` adds `20+11`, `3` adds `30+21+12`. `spectator_order=None` is a diagnostic. Do not unit-normalize kernels: determinant weights are physical.
 - **Captured overlap** in decompositions is a convergence diagnostic; never normalize spectra by it.

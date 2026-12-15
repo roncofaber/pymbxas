@@ -156,7 +156,9 @@ class PySCFMBXAS:
                 "calculator": self.calculation.method,
                 "xc": self.calculation.xc,
                 "basis": self.calculation.basis,
-                "XCH alignment": excitation_config.xch,
+                "XCH alignment": (
+                    excitation_config.xch_reference.value
+                    if excitation_config.xch else "off"),
                 "occupation method": excitation_config.occupation.value,
                 "MOM warm-up calls": (
                     excitation_config.mom_warmup_calls

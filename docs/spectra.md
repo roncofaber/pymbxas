@@ -13,7 +13,7 @@ energy, intensity = spectra.get_mbxas_spectra(sigma=0.5, erange=(525, 560))
 |---|---|
 | `sigma` | Gaussian standard deviation in eV; each peak has unit area times its stick intensity |
 | `erange`, `npoints` | energy grid in eV, either `(min, max)` or explicit points |
-| `f_order` | highest many-body order: 1 (default), 2, or 3; see [method.md](method.md#many-body-orders) |
+| `f_order` | highest many-body order: 1 (default), 2, or 3; see [many-body.md](many-body.md#orders) |
 | `axis` | `None` for the isotropic average, or 0, 1, 2 for one Cartesian polarization |
 | `photon_energy_weighting` | `True` (default) returns `omega * |M|^2`; `False` returns `|M|^2` |
 | `tol` | convergence threshold of the adaptive f2/f3 searches |

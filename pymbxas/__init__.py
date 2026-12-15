@@ -22,12 +22,13 @@ __author__ = "Fabrice Roncoroni"
 __all__ = [
     "CalculationConfig", "CheckpointConfig", "Device", "ExcitationConfig",
     "LoggingConfig", "OccupationMethod", "RuntimeConfig", "SCFConfig",
-    "PySCFMBXAS", "Spectra", "Spectras", "SpinChannel",
+    "PySCFMBXAS", "Spectra", "Spectras", "SpinChannel", "XCHReference",
 ]
 
 from pymbxas.config import (
     CalculationConfig, CheckpointConfig, Device, ExcitationConfig,
     LoggingConfig, OccupationMethod, RuntimeConfig, SCFConfig, SpinChannel,
+    XCHReference,
 )
 from pymbxas.spectra import Spectra
 from pymbxas.spectras import Spectras
