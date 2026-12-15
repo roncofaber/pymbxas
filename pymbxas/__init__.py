@@ -16,8 +16,8 @@ import sys
 if sys.version_info[0] == 2:
     raise ImportError("Please run with Python 3. This is Python 2.")
 
-__version__ = "0.7.1"
-__date__ = "25 Aug. 2026"
+__version__ = "0.8.0"
+__date__ = "15 Dec. 2026"
 __author__ = "Fabrice Roncoroni"
 __all__ = [
     "CalculationConfig", "CheckpointConfig", "Device", "ExcitationConfig",

@@ -4,6 +4,13 @@ Entries describe what changed for someone using the package. Conventions in `AGE
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-15
+
+### Upgrade notes
+- Regenerate calculation checkpoints written by 0.7.x or earlier.
+- Rerun results stored as `.pkl` files, which can no longer be loaded.
+- Pass the electronic model as `CalculationConfig`, solver settings as `SCFConfig` and excitation settings as `ExcitationConfig`.
+
 ### Added
 - Configuration classes for the electronic model, per-state SCF, excitation, runtime, logging and checkpoints, with validated `.set()` and `.copy()`
 - The `mbxas` command line tool is installed with the package
@@ -31,9 +38,10 @@ Entries describe what changed for someone using the package. Conventions in `AGE
 ### Changed
 - Calculations use `PySCFMBXAS` with configuration objects and explicit `run_gs()`, `excite()` and `run()` stages
 - Checkpoints store the exact calculation, excitation and per-state SCF configurations; older calculation checkpoints must be regenerated
-- Loading a checkpoint accepts runtime and logging settings only
-- Checkpoint paths are accepted directly and `None` disables checkpointing
 - Calculations and spectra are saved as HDF5, and `.pkl` files can no longer be loaded
+- Loading a checkpoint accepts runtime and logging settings only
+- A structure's own periodicity decides whether a calculation is periodic, and periodic calculations raise an error
+- Checkpoint paths are accepted directly and `None` disables checkpointing
 - Reloading a calculation reads orbital coefficients only when they are used
 - Maxvol is the default occupation tracking; MOM and mixed tracking are explicit choices
 - XCH adds its electron to the lowest-energy ordinary FCH virtual
@@ -45,7 +53,6 @@ Entries describe what changed for someone using the package. Conventions in `AGE
 - `order="auto"` was removed from overlap-stick helpers
 - Intensities include the photon-energy prefactor, using the complete final energy for spectator-assisted transitions
 - Broadened spectra are area-normalized, so integrated intensity no longer depends on `sigma`
-- A structure's own periodicity decides whether a calculation is periodic, and periodic calculations raise an error
 - An unconverged SCF or a collapsed core hole stops the excitation instead of returning a spectrum
 - `do_xch=False` skips the XCH step and returns unaligned energies
 - Verbosity level 5 is the most detailed setting; routine maxvol and screening messages need debug verbosity
