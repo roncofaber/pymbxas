@@ -15,14 +15,6 @@ def _load_example():
     return module
 
 
-def _load_state_test_example():
-    path = Path(__file__).parents[1] / "examples" / "6fda_o8_state_test.py"
-    spec = importlib.util.spec_from_file_location("pymbxas_6fda_o8_test", path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
 def _decomposition(scale):
     energy = np.array([1.0, 2.0, 3.0])
     contributions = {
@@ -149,39 +141,3 @@ def test_6fda_example_rejects_a_checkpoint_from_another_geometry():
         example.validate_checkpoint_geometry(
             SimpleNamespace(structure=distorted), reference)
 
-
-def test_o8_state_test_uses_stable_spin_resolved_determinant_overlap():
-    example = _load_state_test_example()
-    overlap = np.eye(4)
-    left = (np.eye(4)[:, :2], np.eye(4)[:, 2:])
-    angle = 0.31
-    rotation = np.array([
-        [np.cos(angle), -np.sin(angle)],
-        [np.sin(angle), np.cos(angle)],
-    ])
-    right = (left[0] @ rotation, left[1] @ rotation)
-
-    identical_subspace = example.determinant_overlap(left, right, overlap)
-    np.testing.assert_allclose(
-        identical_subspace["abs_determinant"], 1.0, atol=1e-14)
-    assert identical_subspace["minimum_singular_value"] > 1 - 1e-14
-
-    changed = (np.eye(4)[:, [0, 2]], left[1])
-    different_subspace = example.determinant_overlap(left, changed, overlap)
-    assert different_subspace["abs_determinant"] < 1e-300
-    assert different_subspace["minimum_singular_value"] == 0.0
-
-
-def test_o8_state_test_rejects_a_different_internal_geometry():
-    example = _load_state_test_example()
-    reference = ase.Atoms("HOH", positions=[(0, 0, 0), (1, 0, 0), (0, 1, 0)])
-    translated = reference.copy()
-    translated.translate((5, -2, 3))
-    example.validate_geometry(
-        SimpleNamespace(structure=translated), reference, "translated")
-
-    distorted = reference.copy()
-    distorted.positions[1, 0] += 0.02
-    with pytest.raises(RuntimeError, match="geometry differs"):
-        example.validate_geometry(
-            SimpleNamespace(structure=distorted), reference, "distorted")

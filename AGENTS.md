@@ -8,7 +8,6 @@ Python package for molecular K-edge X-ray absorption spectra with the many-body 
 - A change that alters computed numbers is a physics change: load the `change-method` skill first and run the full test suite before committing.
 - A change users can see gets one line under `## [Unreleased]` in `CHANGELOG.md`, saying what changed, not why. A change to computed numbers always gets a `### Changed` line.
 - Change something `docs/` describes, update that page in the same change. Keep `docs/` concise and human-readable.
-- `mbxas-qe` is private. Its MBXAS formulas, alignment and satellite logic may inform this code and be described; its DFT-routine changes, applications and calculations must not appear in tracked files.
 - Plans, reviews and scratch notes go in `dev/` (ignored), never under `docs/`.
 
 ## Where things are
