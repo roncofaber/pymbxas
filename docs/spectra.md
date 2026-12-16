@@ -46,7 +46,7 @@ The decomposition returns, on one energy grid, each order on its own (f1, f2, f3
 - QE broadens the excited and spectator channels separately with width `sigma` and convolves them, so its spectrum corresponds to a PyMBXAS `sigma` larger by `sqrt(2)`;
 - for satellites, raise QE's `EHIGH` to at least 40 eV, since the default ends the spectral grid 10 eV above the highest band and truncates f2 and f3.
 
-`mbxas-qe` represents the core hole with a pseudopotential, which has no exchange interaction with the excited electron, so `spin_purification` has no counterpart there; leave it off when comparing. Remaining differences come from the representation: QE uses a pseudopotential core hole shared by both spins, periodic boxes, and plane waves, while PyMBXAS uses an all-electron core hole in one spin channel and a finite Gaussian basis.
+`mbxas-qe` represents the core hole with a pseudopotential, which has no exchange interaction with the excited electron, so `spin_purification` has no counterpart there; set it to `False` when comparing. Remaining differences come from the representation: QE uses a pseudopotential core hole shared by both spins, periodic boxes, and plane waves, while PyMBXAS uses an all-electron core hole in one spin channel and a finite Gaussian basis.
 
 An H2O oxygen K-edge comparison with PBE (QE in a 15 Å box; PyMBXAS with two Gaussian basis sets):
 
@@ -62,7 +62,7 @@ The f2/f1 difference between the two Gaussian bases is as large as the differenc
 
 ## Benchmark against experiment
 
-The first K-edge peak of 13 small molecules, compared with the experimental values compiled in Table 1 of Hait and Head-Gordon (J. Phys. Chem. Lett. 11, 775 (2020), https://doi.org/10.1021/acs.jpclett.9b03661). Each site is a single GS, FCH and XCH calculation in the beta channel, with aug-cc-pCVTZ on C, N, O and F and aug-cc-pVTZ on H (from the Basis Set Exchange), ASE's reference geometries, density fitting and default SCF settings. SCAN uses `grid_level=5`. The table lists the computed lowest transition minus experiment, in eV, for the default `xch_reference="lumo"`, the same with `spin_purification=True`, and `xch_reference="density"`.
+The first K-edge peak of 13 small molecules, compared with the experimental values compiled in Table 1 of Hait and Head-Gordon (J. Phys. Chem. Lett. 11, 775 (2020), https://doi.org/10.1021/acs.jpclett.9b03661). Each site is a single GS, FCH and XCH calculation in the beta channel, with aug-cc-pCVTZ on C, N, O and F and aug-cc-pVTZ on H (from the Basis Set Exchange), ASE's reference geometries, density fitting and default SCF settings. SCAN uses `grid_level=5`. The table lists the computed lowest transition minus experiment, in eV, for `xch_reference="lumo"` with `spin_purification=False`, the default (lumo with spin purification), and `xch_reference="density"` without purification.
 
 | Molecule | Edge | Expt. (eV) | PBE lumo | PBE lumo, purified | PBE density | SCAN lumo | SCAN lumo, purified | SCAN density |
 |---|---|---|---|---|---|---|---|---|
@@ -114,5 +114,5 @@ Wall time for one site (GS, FCH, XCH and MBXAS) on one workstation: AMD EPYC 730
 - Use the GPU with density fitting (the default). It is 2-7 times faster than the CPU here.
 - Without density fitting the GPU is slower than the CPU for small molecules: four-index integrals need double precision, which workstation GPUs such as the RTX A5500 run at a small fraction of their single-precision speed. Data-centre GPUs (A100, H100) do not have this limitation.
 - Density fitting changes excitation energies by less than 1 meV with aug-cc-pCVTZ and by up to 4 meV with def2-SVPD; total energies change by a few meV, which cancels in the differences. On the CPU, density fitting saves less, because the exchange-correlation integration on the grid dominates.
-- `spin_purification=True` adds one SCF per site, about 10-30% of the wall time.
+- Spin purification, on by default for closed-shell molecules, adds one SCF per site, about 10-30% of the wall time.
 - An SCF that does not converge costs the most: each FCH or XCH stage runs up to `max_cycles` iterations (100 by default) before failing.

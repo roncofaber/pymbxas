@@ -162,13 +162,13 @@ def test_density_fitting_matches_exact_excitation_energies(tmp_path):
     assert np.allclose(energies[True], energies[False], rtol=0, atol=5e-3)
 
 
-def test_spin_purification_shifts_by_mixed_minus_triplet(tmp_path):
+def test_default_spin_purification_shifts_by_mixed_minus_triplet(tmp_path):
     from pymbxas.config import ExcitationConfig
     from pymbxas.mbxas.mbxas import run_MBXAS_pyscf
 
     obj = PySCFMBXAS(ase.build.molecule("H2O"), checkpoint=None,
                      calculation=CalculationConfig(xc="lda", basis="def2-svpd"))
-    obj.run("O", excitation=ExcitationConfig(spin_purification=True),
+    obj.run("O", excitation=ExcitationConfig(),
             runtime=RuntimeConfig(work_directory=tmp_path),
             logging=LoggingConfig(pymbxas_verbosity=1, pyscf_verbosity=0,
                                   pyscf_console=False))
@@ -206,10 +206,11 @@ def test_h2o_oxygen_kedge(tmp_path, monkeypatch):
     assert "channel    : beta" in exc.output["fch"]
     assert "stage      : XCH" in exc.output["xch"]
     raw_log = (tmp_path / "pyscf.log").read_text(encoding="utf-8")
-    assert raw_log.count("BEGIN PyMBXAS SCF") == 3
+    assert raw_log.count("BEGIN PyMBXAS SCF") == 4
     assert raw_log.count("stage      : GS") == 1
     assert raw_log.count("stage      : FCH") == 1
-    assert raw_log.count("stage      : XCH") == 1
+    assert raw_log.count("stage      : XCH") == 2
+    assert raw_log.count("stage      : XCH triplet") == 1
     gs = obj.gs_data
     fch = exc.data["fch"]
     xch = exc.data["xch"]
@@ -293,7 +294,8 @@ def test_h2o_oxygen_kedge(tmp_path, monkeypatch):
     max_diff = np.max(np.abs(amp_recomputed - amp_library))
     assert max_diff < 1e-12, f"Amplitude disagreement: max diff {max_diff:.2e}, expected < 1e-12"
 
-    xch_energy_shift = (xch.e_tot - gs.e_tot) * Ha
+    singlet = 2 * xch.e_tot - exc.data["xch_triplet"].e_tot
+    xch_energy_shift = (singlet - gs.e_tot) * Ha
     min_transition = exc.mbxas["energies"].min() * Ha
     assert abs(min_transition - xch_energy_shift) < 1e-8, f"XCH alignment mismatch: {min_transition:.6f} vs {xch_energy_shift:.6f} eV"
 
@@ -566,7 +568,8 @@ def test_h2o_oxygen_kedge(tmp_path, monkeypatch):
 
     energies_rt, absorption_rt, _, _, _ = run_MBXAS_pyscf(
         b_gs.mol, b_gs.to_cpu(), b_fch.to_cpu(), b_exc.orb_idx,
-        channel=b_exc.channel, xch_calc=b_xch.to_cpu())
+        channel=b_exc.channel, xch_calc=b_xch.to_cpu(),
+        xch_energy=2 * b_xch.e_tot - b_exc.data["xch_triplet"].e_tot)
 
     assert np.allclose(energies_rt, exc.mbxas["energies"], atol=1e-12), \
         "MBXAS re-derived from the checkpoint gives different energies"

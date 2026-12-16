@@ -4,6 +4,10 @@ Entries describe what changed for someone using the package. Conventions in `AGE
 
 ## [Unreleased]
 
+### Changed
+- The default functional is r2SCAN instead of B3LYP
+- Spin purification is on by default for closed-shell XCH calculations; `ExcitationConfig.spin_purification` defaults to `None` (automatic)
+
 ## [0.8.1] - 2026-12-15
 
 ### Upgrade notes
