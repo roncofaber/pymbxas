@@ -47,31 +47,22 @@ class _BestOrbitalState:
         return calculator.make_rdm1(self.mo_coeff, self.mo_occ)
 
 
-def normalize_scf_recovery_settings(diis_cycles=50, mixing_cycles=30,
-                                    damping=0.2, level_shift=0.2,
+def normalize_scf_recovery_settings(diis_cycles=50, damping=0.2,
                                     second_order=False):
     """Validate and normalize the public adaptive-SCF controls."""
-    for name, value, allow_zero in (
-            ("scf_diis_cycles", diis_cycles, False),
-            ("scf_mixing_cycles", mixing_cycles, True)):
-        if isinstance(value, bool) or not isinstance(value, int):
-            raise ValueError(f"{name} must be an integer")
-        if value < (0 if allow_zero else 1):
-            qualifier = "non-negative" if allow_zero else "positive"
-            raise ValueError(f"{name} must be {qualifier}")
-    for name, value in (
-            ("scf_damping", damping), ("scf_level_shift", level_shift)):
-        if isinstance(value, bool) or not isinstance(value, (int, float)):
-            raise ValueError(f"{name} must be a non-negative number")
-        if value < 0:
-            raise ValueError(f"{name} must be a non-negative number")
+    if isinstance(diis_cycles, bool) or not isinstance(diis_cycles, int):
+        raise ValueError("scf_diis_cycles must be an integer")
+    if diis_cycles < 1:
+        raise ValueError("scf_diis_cycles must be positive")
+    if isinstance(damping, bool) or not isinstance(damping, (int, float)):
+        raise ValueError("scf_damping must be a non-negative number")
+    if damping < 0:
+        raise ValueError("scf_damping must be a non-negative number")
     if not isinstance(second_order, bool):
         raise ValueError("scf_second_order must be a boolean")
     return {
         "scf_diis_cycles": int(diis_cycles),
-        "scf_mixing_cycles": int(mixing_cycles),
         "scf_damping": float(damping),
-        "scf_level_shift": float(level_shift),
         "scf_second_order": second_order,
     }
 
@@ -108,24 +99,20 @@ def _log_exhausted(log, attempt):
         }))
 
 
-def run_constrained_scf(calculator, dm0, log, *, max_cycle,
-                        diis_cycles=50, mixing_cycles=30,
-                        damping=0.2, level_shift=0.2,
-                        second_order=False):
-    """Run constrained SCF with DIIS, stabilized mixing, then SOSCF.
+def run_constrained_scf(calculator, dm0, log, *, max_cycle, diis_cycles=50,
+                        damping=0.2, second_order=False):
+    """Run constrained SCF with DIIS, then damped DIIS, then optionally SOSCF.
 
     All stages retain the occupation pattern installed on ``calculator``.
     Failed stages restart from the lowest-gradient orbitals observed so far.
-    The total number of conventional and second-order macro iterations never
-    exceeds ``max_cycle``.
+    ``max_cycle`` bounds the total number of iterations over all stages.
     """
     max_cycle = int(max_cycle)
     diis_cycles = int(diis_cycles)
-    mixing_cycles = int(mixing_cycles)
-    if max_cycle < 1 or diis_cycles < 1 or mixing_cycles < 0:
-        raise ValueError("SCF cycle budgets must be positive (mixing may be zero)")
-    if damping < 0 or level_shift < 0:
-        raise ValueError("SCF damping and level shift must be non-negative")
+    if max_cycle < 1 or diis_cycles < 1:
+        raise ValueError("SCF cycle budgets must be positive")
+    if damping < 0:
+        raise ValueError("SCF damping must be non-negative")
     if not isinstance(second_order, bool):
         raise ValueError("second_order must be a boolean")
 
@@ -134,53 +121,53 @@ def run_constrained_scf(calculator, dm0, log, *, max_cycle,
     attempts = []
     used_cycles = 0
 
-    # Stage 1: ordinary DIIS. Easy sites retain their historical path.
+    def finish(result):
+        result._pymbxas_scf_attempts = tuple(attempts)
+        return result
+
+    # Stage 1: ordinary DIIS.
     calculator.max_cycle = min(diis_cycles, max_cycle)
     calculator.kernel(dm0=dm0)
     attempt = _record_attempt(calculator, "DIIS", tracker)
     attempts.append(attempt)
     used_cycles += attempt.cycles
     if calculator.converged or used_cycles >= max_cycle:
-        calculator._pymbxas_scf_attempts = tuple(attempts)
-        return calculator
+        return finish(calculator)
 
-    # Stage 2: delay DIIS briefly so damping acts, and shift the virtual block.
-    stabilized_cycles = min(mixing_cycles, max_cycle - used_cycles)
-    if stabilized_cycles:
-        _log_retry(
-            log, attempt, "stabilized DIIS",
-            damping=damping, level_shift=f"{level_shift:.3g} Ha")
+    # Stage 2: restart from the best orbitals with a fresh DIIS history and
+    # damping. A level shift is not used: it slows the final convergence.
+    remaining = max_cycle - used_cycles
+    damped_cycles = min(diis_cycles, remaining) if second_order else remaining
+    if damped_cycles:
+        _log_retry(log, attempt, "damped DIIS", damping=damping)
         calculator.damp = float(damping)
-        calculator.level_shift = float(level_shift)
         calculator.diis_start_cycle = max(3, int(calculator.diis_start_cycle))
-        calculator.max_cycle = stabilized_cycles
+        calculator.max_cycle = damped_cycles
         calculator.kernel(dm0=tracker.density(calculator))
-        attempt = _record_attempt(calculator, "stabilized DIIS", tracker)
+        attempt = _record_attempt(calculator, "damped DIIS", tracker)
         attempts.append(attempt)
         used_cycles += attempt.cycles
         if calculator.converged or used_cycles >= max_cycle:
-            calculator._pymbxas_scf_attempts = tuple(attempts)
-            return calculator
+            if not calculator.converged:
+                _log_exhausted(log, attempt)
+            return finish(calculator)
 
     # Stage 3: second-order orbital optimization is effective near a DIIS
     # plateau, but its continuous orbital rotations do not reapply MOM/maxvol.
     # It is therefore an explicit diagnostic opt-in for constrained states.
     if not second_order:
         _log_exhausted(log, attempt)
-        calculator._pymbxas_scf_attempts = tuple(attempts)
-        return calculator
+        return finish(calculator)
 
     _log_retry(log, attempt, "second-order SCF")
-    second_order = calculator.newton()
-    second_order.callback = tracker
-    second_order.max_cycle = max_cycle - used_cycles
+    newton = calculator.newton()
+    newton.callback = tracker
+    newton.max_cycle = max_cycle - used_cycles
     tracker.macro_cycles = 0
-    second_order.kernel(mo_coeff=tracker.mo_coeff, mo_occ=tracker.mo_occ)
+    newton.kernel(mo_coeff=tracker.mo_coeff, mo_occ=tracker.mo_occ)
     attempts.append(_record_attempt(
-        second_order, "second-order SCF", tracker,
-        cycles=tracker.macro_cycles))
-    second_order._pymbxas_scf_attempts = tuple(attempts)
-    return second_order
+        newton, "second-order SCF", tracker, cycles=tracker.macro_cycles))
+    return finish(newton)
 
 
 __all__ = [

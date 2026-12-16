@@ -103,6 +103,17 @@ def _xch_target_index(data, core_hole_idx, channel):
     return int(virtual[np.argmin(energies[virtual])])
 
 
+# FCH and XCH energies are reproducible only to about 1e-5 Ha for meta-GGAs on
+# linear molecules, so the 1e-9 Ha ground-state default can stall DIIS.
+CONSTRAINED_CONVERGENCE_TOLERANCE = 1e-7
+
+
+def _constrained_tolerance(scf_config):
+    if scf_config.convergence_tolerance is None:
+        return CONSTRAINED_CONVERGENCE_TOLERANCE
+    return scf_config.convergence_tolerance
+
+
 def _validate_electron_counts(label, calculator):
     actual = _occupation_counts(calculator.mo_occ)
     expected = tuple(int(value) for value in calculator.mol.nelec)
@@ -300,7 +311,7 @@ class Excitation(object):
                                                checkpoint.pyscf_chkfiles),
                                          is_gpu=runtime.is_gpu,
                                          max_cycle=scf_config.max_cycles,
-                                         conv_tol=scf_config.convergence_tolerance,
+                                         conv_tol=_constrained_tolerance(scf_config),
                                          grid_level=scf_config.grid_level)
 
         # Construct new density matrix with new occupation pattern
@@ -318,9 +329,7 @@ class Excitation(object):
                 fch_calc, dm_u, logger,
                 max_cycle=scf_config.max_cycles,
                 diis_cycles=scf_config.diis_cycles,
-                mixing_cycles=scf_config.mixing_cycles,
                 damping=scf_config.damping,
-                level_shift=scf_config.level_shift,
                 second_order=scf_config.second_order)
             if not fch_calc.converged:
                 raise RuntimeError("FCH SCF did not converge for {} atom #{}".format(
@@ -493,7 +502,7 @@ class Excitation(object):
                                                checkpoint.pyscf_chkfiles),
                                          is_gpu=runtime.is_gpu,
                                          max_cycle=scf_config.max_cycles,
-                                         conv_tol=scf_config.convergence_tolerance,
+                                         conv_tol=_constrained_tolerance(scf_config),
                                          grid_level=scf_config.grid_level)
 
         # Construct new density matrix with new occupation pattern
@@ -511,9 +520,7 @@ class Excitation(object):
                 xch_calc, dm_u, logger,
                 max_cycle=scf_config.max_cycles,
                 diis_cycles=scf_config.diis_cycles,
-                mixing_cycles=scf_config.mixing_cycles,
                 damping=scf_config.damping,
-                level_shift=scf_config.level_shift,
                 second_order=scf_config.second_order)
             if not xch_calc.converged:
                 raise RuntimeError("{} SCF did not converge for {} atom #{}".format(
