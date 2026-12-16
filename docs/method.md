@@ -72,6 +72,8 @@ $$I_f = E_f \cdot \tfrac{1}{3} \sum_{x} |M_{x,f}|^2 \cdot |\det A_\text{s}|^2,$$
 
 with $E_f$ in Hartree. `photon_energy_weighting=False` omits the factor $E_f$. A spectrum is the sum of unit-area Gaussians of standard deviation `sigma` centered at each stick and scaled by its intensity, so the integrated intensity does not depend on `sigma`. Each Gaussian is truncated at six standard deviations.
 
+The spectrum describes the excitation of the one core electron in the excited spin channel. In a closed-shell molecule the other 1s electron gives an identical spectrum, so the oscillator strength density per atom is $df/dE = 4 \times$ the spectrum (in eV$^{-1}$, with the default `photon_energy_weighting=True`): a factor 2 from $f = \tfrac{2}{3} E_f \sum_x |M_{x,f}|^2$ and a factor 2 for the two spins. On this scale the integrated π* intensities of the molecules in [Spectral shape](spectra.md#spectral-shape) are 1.0-1.5 times the measured ones.
+
 ## Scope and approximations
 
 - **K-edges with all-electron bases.** Only 1s core holes are supported, and an atom described by an ECP has no 1s orbital to excite.
@@ -79,7 +81,7 @@ with $E_f$ in Hartree. `photon_energy_weighting=False` omits the factor $E_f$. A
 - **Basis-limited final states.** The empty orbitals depend on the Gaussian basis. Diffuse functions matter near the edge, and states well above the ionization threshold are a discrete stand-in for the continuum.
 - **Spin contamination.** The FCH and XCH states are single unrestricted determinants, so a singlet core excitation is mixed with its triplet partner. Spin purification, on by default for closed-shell molecules, corrects the XCH energy; set `spin_purification=False` to use the mixed state.
 - **Scalar relativity is off by default.** It binds 1s electrons more tightly and raises K-edge energies by about 0.1 eV (C) to 0.6 eV (F) [11]; `x2c=True` includes it. The dipole operator is not picture-change corrected, which is negligible for light-element K-edges.
-- **Rigid alignment.** XCH fixes the lowest transition; higher transitions inherit the functional's FCH orbital-energy errors.
+- **Rigid alignment.** XCH fixes the lowest transition; higher transitions inherit the functional's FCH orbital-energy errors. These are largest for compact orbitals, so diffuse Rydberg states come out too high relative to a π* first peak ([spectral shape](spectra.md#spectral-shape)).
 - **Reference determinant.** The reference $A$ is built from the converged FCH occupations as they are. No reference reselection is done after SCF; for a molecule at a single k-point, the corresponding energy correction in [10] vanishes.
 - **Truncated many-body expansion.** See [many-body.md](many-body.md).
 
