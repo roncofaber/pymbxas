@@ -147,6 +147,21 @@ def test_equivalent_cores_localized_per_element_with_ibo():
     assert localize_core_orbitals(co, mf.mo_coeff, mf.mo_occ)[1] == []
 
 
+def test_density_fitting_matches_exact_excitation_energies(tmp_path):
+    energies = {}
+    for density_fit in (True, False):
+        obj = PySCFMBXAS(
+            ase.build.molecule("H2O"), checkpoint=None,
+            calculation=CalculationConfig(
+                xc="lda", basis="def2-svpd", density_fit=density_fit))
+        obj.run("O", runtime=RuntimeConfig(work_directory=tmp_path),
+                logging=LoggingConfig(pymbxas_verbosity=1, pyscf_verbosity=0,
+                                      pyscf_console=False))
+        energies[density_fit] = np.sort(
+            obj.excitations[0].mbxas["energies"])[:5] * units.Ha
+    assert np.allclose(energies[True], energies[False], rtol=0, atol=5e-3)
+
+
 def test_h2o_oxygen_kedge(tmp_path, monkeypatch):
     structure = ase.build.molecule("H2O")
 

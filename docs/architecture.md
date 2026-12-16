@@ -56,7 +56,7 @@ Calculations and spectra are saved as HDF5 (`.h5`). A calculation file stores th
 
 ## CPU and GPU
 
-With `RuntimeConfig(device="gpu")` the SCF runs through GPU4PySCF. The determinant and spectrum code always runs on the CPU with NumPy. Importing `gpu4pyscf` does not guarantee that a usable CUDA device exists.
+With `RuntimeConfig(device="gpu")` the SCF runs through GPU4PySCF. The determinant and spectrum code always runs on the CPU with NumPy. Timings are in [spectra.md](spectra.md#performance). Importing `gpu4pyscf` does not guarantee that a usable CUDA device exists.
 
 ## Logging
 

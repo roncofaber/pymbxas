@@ -281,6 +281,7 @@ class Excitation(object):
         fch_calc = make_pyscf_calculator(fch_mol, xc=xc, calc_type=calc_type,
                                          pbc=pbc, solvent=solvent,
                                          dens_fit=df_obj,
+                                         density_fit=calculation.density_fit,
                                          calc_name=os.path.join(
                                              runtime.work_directory,
                                              f"{self.symbol}_{self.ato_idx}_fch"),
@@ -462,6 +463,7 @@ class Excitation(object):
         xch_calc = make_pyscf_calculator(xch_mol, xc=xc, calc_type=calc_type,
                                          pbc=pbc, solvent=solvent,
                                          dens_fit=df_obj,
+                                         density_fit=calculation.density_fit,
                                          calc_name=os.path.join(
                                              runtime.work_directory,
                                              f"{self.symbol}_{self.ato_idx}_xch"),

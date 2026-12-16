@@ -8,7 +8,7 @@ In a one-electron picture, absorption promotes a core electron into an empty orb
 
 ## The self-consistent states
 
-Every calculation is unrestricted (UKS or UHF) and all-electron. The excited spin channel is beta by default (`channel=1`); alpha is also supported.
+Every calculation is unrestricted (UKS or UHF) and all-electron. The excited spin channel is beta by default (`channel=1`); alpha is also supported. Two-electron integrals use density fitting with PySCF's default auxiliary basis (`CalculationConfig(density_fit=True)`, the default); `density_fit=False` uses exact four-index integrals.
 
 | State | Charge | Spin | Occupation | Used for |
 |---|---|---|---|---|
@@ -68,16 +68,18 @@ with $E_f$ in Hartree. `photon_energy_weighting=False` omits the factor $E_f$. A
 
 ## Scope and approximations
 
-- **K-edges with all-electron bases.** The 1s orbital is identified by its atomic-orbital label, so ECP bases and L-edges are not supported.
+- **K-edges with all-electron bases.** Only 1s core holes are supported, and an atom described by an ECP has no 1s orbital to excite.
 - **Molecules only.** The position operator is not periodic, so periodic structures raise an error.
 - **Basis-limited final states.** The empty orbitals depend on the Gaussian basis. Diffuse functions matter near the edge, and states well above the ionization threshold are a discrete stand-in for the continuum.
+- **Spin contamination.** The FCH and XCH states are single unrestricted determinants, so a singlet core excitation is mixed with its triplet partner. This lowers the XCH energy, and with it the whole spectrum, compared with spin-pure methods (see the [benchmark](spectra.md#benchmark-against-experiment)).
+- **No relativistic correction.** Scalar relativistic effects bind 1s electrons more tightly and raise K-edge energies by about 0.1 eV (C) to 0.6 eV (F) [11].
 - **Rigid alignment.** XCH fixes the lowest transition; higher transitions inherit the functional's FCH orbital-energy errors.
 - **Reference determinant.** The reference $A$ is built from the converged FCH occupations as they are. No reference reselection is done after SCF; for a molecule at a single k-point, the corresponding energy correction in [10] vanishes.
 - **Truncated many-body expansion.** See [many-body.md](many-body.md).
 
 ## Validation
 
-`tests/test_h2o_kedge.py` runs a complete H2O oxygen K-edge (LDA/def2-SVPD). It checks convergence, retention of the core hole (overlap 0.9999 with the GS 1s, 99% O 1s character), the conditioning of $A$ ($\det A \approx 0.949$, condition number $\approx 1.02$), an independent reconstruction of the amplitude, the alignment, and origin independence. `tests/test_shakeup.py` and `tests/test_qe_order_parity.py` check the many-body algebra. A comparison with the plane-wave implementation is in [spectra.md](spectra.md#comparing-with-mbxas-qe).
+`tests/test_h2o_kedge.py` runs a complete H2O oxygen K-edge (LDA/def2-SVPD). It checks convergence, retention of the core hole (overlap 0.9999 with the GS 1s, 99% O 1s character), the conditioning of $A$ ($\det A \approx 0.949$, condition number $\approx 1.02$), an independent reconstruction of the amplitude, the alignment, and origin independence. `tests/test_shakeup.py` and `tests/test_qe_order_parity.py` check the many-body algebra. A comparison with the plane-wave implementation is in [spectra.md](spectra.md#comparing-with-mbxas-qe), and a comparison with experiment in [spectra.md](spectra.md#benchmark-against-experiment).
 
 ## References
 
@@ -91,5 +93,6 @@ with $E_f$ in Hartree. `photon_energy_weighting=False` omits the factor $E_f$. A
 8. S. A. Goreinov, I. V. Oseledets, D. V. Savostyanov, E. E. Tyrtyshnikov, N. L. Zamarashkin, *How to find a good submatrix*, in *Matrix Methods: Theory, Algorithms and Applications*, World Scientific (2010), pp. 247-256. https://doi.org/10.1142/9789812836021_0015
 9. A. T. B. Gilbert, N. A. Besley, P. M. W. Gill, *Self-consistent field calculations of excited states using the maximum overlap method (MOM)*, J. Phys. Chem. A **112**, 13164 (2008). https://doi.org/10.1021/jp801738f
 10. The MBXAS implementation in Quantum ESPRESSO (`mbxas-qe`), described in [1-3].
+11. D. Hait, M. Head-Gordon, *Highly accurate prediction of core spectra of molecules at density functional theory cost: attaining sub-electronvolt error from a restricted open-shell Kohn-Sham approach*, J. Phys. Chem. Lett. **11**, 775 (2020). https://doi.org/10.1021/acs.jpclett.9b03661
 
 The molecular amplitude follows the CleaRIXS code by S. Roychoudhury: https://github.com/subhayanroychoudhury/CleaRIXS
