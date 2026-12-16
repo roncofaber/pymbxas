@@ -162,6 +162,20 @@ def test_density_fitting_matches_exact_excitation_energies(tmp_path):
     assert np.allclose(energies[True], energies[False], rtol=0, atol=5e-3)
 
 
+def test_core_valence_basis_runs_h2o(tmp_path):
+    from pymbxas import core_valence_basis
+
+    structure = ase.build.molecule("H2O")
+    basis = core_valence_basis(structure)
+    assert basis == {"H": "aug-pcseg-1", "O": "aug-pcX-1"}
+    obj = PySCFMBXAS(structure, checkpoint=None,
+                     calculation=CalculationConfig(xc="lda", basis=basis))
+    obj.run("O", runtime=RuntimeConfig(work_directory=tmp_path),
+            logging=LoggingConfig(pymbxas_verbosity=1, pyscf_verbosity=0,
+                                  pyscf_console=False))
+    assert len(obj.excitations) == 1
+
+
 def test_x2c_raises_the_oxygen_edge(tmp_path):
     first = {}
     for x2c in (False, True):
