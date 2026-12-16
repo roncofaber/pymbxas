@@ -4,6 +4,8 @@ Entries describe what changed for someone using the package. Conventions in `AGE
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-12-15
+
 ### Upgrade notes
 - Remove `localization` from `CalculationConfig` calls; core orbitals are always localized with IBO.
 - Remove `mixing_cycles` and `level_shift` from `SCFConfig` calls.
