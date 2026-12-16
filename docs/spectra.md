@@ -46,7 +46,7 @@ The decomposition returns, on one energy grid, each order on its own (f1, f2, f3
 - QE broadens the excited and spectator channels separately with width `sigma` and convolves them, so its spectrum corresponds to a PyMBXAS `sigma` larger by `sqrt(2)`;
 - for satellites, raise QE's `EHIGH` to at least 40 eV, since the default ends the spectral grid 10 eV above the highest band and truncates f2 and f3.
 
-Remaining differences come from the representation: QE uses a pseudopotential core hole shared by both spins, periodic boxes, and plane waves, while PyMBXAS uses an all-electron core hole in one spin channel and a finite Gaussian basis.
+`mbxas-qe` represents the core hole with a pseudopotential, which has no exchange interaction with the excited electron, so `spin_purification` has no counterpart there; leave it off when comparing. Remaining differences come from the representation: QE uses a pseudopotential core hole shared by both spins, periodic boxes, and plane waves, while PyMBXAS uses an all-electron core hole in one spin channel and a finite Gaussian basis.
 
 An H2O oxygen K-edge comparison with PBE (QE in a 15 Å box; PyMBXAS with two Gaussian basis sets):
 
@@ -62,29 +62,31 @@ The f2/f1 difference between the two Gaussian bases is as large as the differenc
 
 ## Benchmark against experiment
 
-The first K-edge peak of 13 small molecules, compared with the experimental values compiled in Table 1 of Hait and Head-Gordon (J. Phys. Chem. Lett. 11, 775 (2020), https://doi.org/10.1021/acs.jpclett.9b03661). Each site is a single GS, FCH and XCH calculation with UKS in the beta channel, with aug-cc-pCVTZ on C, N, O and F and aug-cc-pVTZ on H (from the Basis Set Exchange), ASE's reference geometries, and density fitting. SCAN uses `grid_level=5`. The table lists the computed lowest transition minus experiment, in eV, for both XCH references.
+The first K-edge peak of 13 small molecules, compared with the experimental values compiled in Table 1 of Hait and Head-Gordon (J. Phys. Chem. Lett. 11, 775 (2020), https://doi.org/10.1021/acs.jpclett.9b03661). Each site is a single GS, FCH and XCH calculation with UKS in the beta channel, with aug-cc-pCVTZ on C, N, O and F and aug-cc-pVTZ on H (from the Basis Set Exchange), ASE's reference geometries, and density fitting. SCAN uses `grid_level=5`. The table lists the computed lowest transition minus experiment, in eV, for the default `xch_reference="lumo"`, the same with `spin_purification=True`, and `xch_reference="density"`.
 
-| Molecule | Edge | Expt. (eV) | PBE lumo | PBE density | SCAN lumo | SCAN density |
-|---|---|---|---|---|---|---|
-| H2O | O | 534.0 | -1.64 | -2.19 | -0.59 | -1.20 |
-| NH3 | N | 400.8 | -1.51 | -1.97 | -0.54 | -1.06 |
-| CO | C | 287.4 | -1.93 | -2.44 | -1.11 | -1.63 |
-| CO | O | 534.2 | -1.79 | -2.38 | -1.00 | -1.61 |
-| N2 | N | 400.9 | -1.75 | -2.30 | -0.95 | -1.52 |
-| HF | F | 687.4 | -1.92 | -2.75 | -0.78 | -1.50 |
-| HCN | C | 286.4 | -1.34 | -1.85 | -0.59 | -1.11 |
-| HCN | N | 399.7 | -1.48 | -2.02 | -0.73 | -1.33 |
-| C2H4 | C | 284.7 | -0.97 | -1.38 | -0.35 | -0.78 |
-| H2CO | C | 285.6 | -1.19 | -1.63 | -0.43 | -0.89 |
-| H2CO | O | 530.8 | -1.40 | -1.86 | -0.70 | -1.18 |
-| CO2 | C | 290.8 | -2.31 | -2.70 | -1.27 | -1.69 |
-| CO2 | O | 535.4 | -1.69 | -2.15 | -0.78 | -1.22 |
-| **Mean error** | | | -1.61 | -2.12 | -0.75 | -1.29 |
-| **Standard deviation** | | | 0.35 | 0.40 | 0.27 | 0.29 |
+| Molecule | Edge | Expt. (eV) | PBE lumo | PBE lumo, purified | PBE density | SCAN lumo | SCAN lumo, purified | SCAN density |
+|---|---|---|---|---|---|---|---|---|
+| H2O | O | 534.0 | -1.64 | -1.44 | -2.19 | -0.59 | -0.34 | -1.20 |
+| NH3 | N | 400.8 | -1.51 | -1.34 | -1.97 | -0.54 | -0.33 | -1.06 |
+| CO | C | 287.4 | -1.93 | -1.32 | -2.44 | -1.11 | -0.38 | -1.63 |
+| CO | O | 534.2 | -1.79 | -1.61 | -2.38 | -1.00 | -0.76 | -1.61 |
+| N2 | N | 400.9 | -1.75 | -1.39 | -2.30 | -0.95 | -0.48 | -1.52 |
+| HF | F | 687.4 | -1.92 | -1.72 | -2.75 | -0.78 | -0.51 | -1.50 |
+| HCN | C | 286.4 | -1.34 | -1.06 | -1.85 | -0.59 | -0.25 | -1.11 |
+| HCN | N | 399.7 | -1.48 | -1.19 | -2.02 | -0.73 | -0.38 | -1.33 |
+| C2H4 | C | 284.7 | -0.97 | -0.78 | -1.38 | -0.35 | -0.13 | -0.78 |
+| H2CO | C | 285.6 | -1.19 | -0.82 | -1.63 | -0.43 | -0.01 | -0.89 |
+| H2CO | O | 530.8 | -1.40 | -1.21 | -1.86 | -0.70 | -0.46 | -1.18 |
+| CO2 | C | 290.8 | -2.31 | -1.77 | -2.70 | -1.27 | -0.58 | -1.69 |
+| CO2 | O | 535.4 | -1.69 | -1.55 | -2.15 | -0.78 | -0.61 | -1.22 |
+| **Mean error** | | | -1.61 | -1.32 | -2.12 | -0.75 | -0.40 | -1.29 |
+| **Standard deviation** | | | 0.35 | 0.31 | 0.40 | 0.27 | 0.20 | 0.29 |
 
 - SCAN is about 0.9 eV closer to experiment than PBE and has a smaller spread.
-- `xch_reference="lumo"` (the default) is closer to experiment. `"density"` lowers every transition by a further 0.4-0.8 eV and leaves the spread unchanged, so it does not improve relative positions between molecules either.
-- Every value is below experiment. Two known contributions are missing: scalar relativistic effects, which would raise the values by about 0.1 eV (C) to 0.6 eV (F), and spin purification, since the unrestricted XCH determinant mixes the singlet with the triplet and lies lower. Spin-pure ROKS with SCAN and the same basis reaches a root-mean-square error of about 0.3 eV on a larger set that includes these molecules (same reference).
+- Spin purification raises each site by 0.17-0.73 eV with SCAN (0.13-0.61 eV with PBE). The shift is largest for the carbon edges of CO and CO2 (about 0.7 eV) and about 0.2 eV for most oxygen edges. It reduces both the mean error and the spread.
+- `xch_reference="density"` lowers every transition by a further 0.4-0.8 eV and leaves the spread unchanged, so it does not improve relative positions between molecules either.
+- Scalar relativistic effects, which are not included, would raise the values by about 0.1 eV (C) to 0.6 eV (F). Spin-pure ROKS with SCAN and the same basis reaches a root-mean-square error of about 0.3 eV on a larger set that includes these molecules (same reference).
+- With SCAN, the purified N2 calculation needed `diis_cycles=150` for the triplet XCH; the default 50 + 30 cycles ended just short of convergence.
 - In H2O and NH3 the lowest transition is weaker than the next one, so the peak assignment there is less certain.
 
 ## Performance
@@ -101,4 +103,5 @@ Wall time for one site (GS, FCH, XCH and MBXAS) on one workstation: AMD EPYC 730
 - Use the GPU with density fitting (the default). It is 2-7 times faster than the CPU here.
 - Without density fitting the GPU is slower than the CPU for small molecules: four-index integrals need double precision, which workstation GPUs such as the RTX A5500 run at a small fraction of their single-precision speed. Data-centre GPUs (A100, H100) do not have this limitation.
 - Density fitting changes excitation energies by less than 1 meV with aug-cc-pCVTZ and by up to 4 meV with def2-SVPD; total energies change by a few meV, which cancels in the differences. On the CPU, density fitting saves less, because the exchange-correlation integration on the grid dominates.
+- `spin_purification=True` adds one SCF per site: 53 s instead of 40 s for the 13 PBE sites and 187 s instead of 135 s for SCAN on the GPU.
 - An SCF that does not converge costs the most: each FCH or XCH stage runs up to `diis_cycles` + `mixing_cycles` iterations (50 + 30 by default) before failing.

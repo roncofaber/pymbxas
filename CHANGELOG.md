@@ -8,6 +8,7 @@ Entries describe what changed for someone using the package. Conventions in `AGE
 - Remove `localization` from `CalculationConfig` calls; core orbitals are always localized with IBO.
 
 ### Added
+- `ExcitationConfig.spin_purification` aligns spectra to the spin-purified singlet XCH energy
 - `CalculationConfig.density_fit` selects density fitting or exact two-electron integrals
 
 ### Changed

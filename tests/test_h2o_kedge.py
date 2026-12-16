@@ -162,6 +162,27 @@ def test_density_fitting_matches_exact_excitation_energies(tmp_path):
     assert np.allclose(energies[True], energies[False], rtol=0, atol=5e-3)
 
 
+def test_spin_purification_shifts_by_mixed_minus_triplet(tmp_path):
+    from pymbxas.config import ExcitationConfig
+    from pymbxas.mbxas.mbxas import run_MBXAS_pyscf
+
+    obj = PySCFMBXAS(ase.build.molecule("H2O"), checkpoint=None,
+                     calculation=CalculationConfig(xc="lda", basis="def2-svpd"))
+    obj.run("O", excitation=ExcitationConfig(spin_purification=True),
+            runtime=RuntimeConfig(work_directory=tmp_path),
+            logging=LoggingConfig(pymbxas_verbosity=1, pyscf_verbosity=0,
+                                  pyscf_console=False))
+    exc = obj.excitations[0]
+    mixed, triplet = exc.data["xch"], exc.data["xch_triplet"]
+    assert triplet.nelec == (6, 4)
+    shift = mixed.e_tot - triplet.e_tot
+    assert 0 < shift * units.Ha < 1
+    unpurified = run_MBXAS_pyscf(
+        obj.gs_data.mol, obj.gs_data, exc.data["fch"], exc.orb_idx,
+        channel=exc.channel, xch_calc=mixed)[0]
+    assert np.allclose(exc.mbxas["energies"], unpurified + shift)
+
+
 def test_h2o_oxygen_kedge(tmp_path, monkeypatch):
     structure = ase.build.molecule("H2O")
 
