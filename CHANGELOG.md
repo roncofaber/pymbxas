@@ -6,6 +6,9 @@ Entries describe what changed for someone using the package. Conventions in `AGE
 
 ### Added
 - `CalculationConfig.x2c` adds scalar relativity with spin-free X2C
+- `CalculationConfig.basis` accepts a mapping of element to basis name
+- `core_valence_basis()` returns aug-pcX-n with aug-pcseg-n for elements pcX does not define
+- `basis-set-exchange` is a dependency
 
 ### Changed
 - The default functional is r2SCAN instead of B3LYP

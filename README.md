@@ -54,6 +54,8 @@ calc.run("O")
 energy, intensity = calc.get_mbxas_spectra("O", sigma=0.5)
 ```
 
+For absolute edge energies, use a core-valence basis, `CalculationConfig(basis=core_valence_basis(structure))`; def2-SVPD places K-edges about 1.8 eV too high ([benchmark](docs/spectra.md#benchmark-against-experiment)).
+
 `run()` calculates the ground state if needed and then runs the requested excitations. Use `run_gs()` for only the ground state or `excite()` to add excitations to an existing ground state.
 
 ## Configuration

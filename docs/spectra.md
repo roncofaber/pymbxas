@@ -114,7 +114,7 @@ Other functionals and UHF on the same set, with the wall time for all 13 sites o
 | aug-cc-pCVTZ (aug-cc-pVTZ), `x2c=True` | -0.20 | 0.19 |
 
 - Bases without extra core functions underestimate core-hole relaxation and place edges too high: by 1.8 eV for def2-SVPD. The near-zero mean error of def2-TZVPD is likely a cancellation of errors and should not be relied on for other systems.
-- aug-pcX-1 reproduces aug-cc-pCVTZ with about half the basis functions. Both are in the Basis Set Exchange.
+- aug-pcX-1 reproduces aug-cc-pCVTZ with about half the basis functions. `core_valence_basis(structure)` builds this choice.
 - X2C raises the edges by 0.09-0.11 eV (C), 0.19-0.21 eV (N), 0.34-0.39 eV (O) and 0.58-0.64 eV (F), and adds no measurable cost.
 - In H2O and NH3 the lowest transition is weaker than the next one, so the peak assignment there is less certain.
 

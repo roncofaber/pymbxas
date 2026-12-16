@@ -146,6 +146,18 @@ def _positive_number(name, value, *, allow_none=False):
     return float(value)
 
 
+def _normalize_basis(basis):
+    if isinstance(basis, str) and basis.strip():
+        return basis.strip()
+    if isinstance(basis, Mapping) and basis and all(
+            isinstance(key, str) and key.strip()
+            and isinstance(value, str) and value.strip()
+            for key, value in basis.items()):
+        return {key.strip(): value.strip() for key, value in basis.items()}
+    raise ValueError(
+        "basis must be a non-empty string or a mapping of element to basis name")
+
+
 def _strict_mapping(cls, values):
     if not isinstance(values, Mapping):
         raise TypeError(f"{cls.__name__} configuration must be a mapping")
@@ -220,9 +232,7 @@ class CalculationConfig(_ConfigTemplate):
             value = getattr(self, name)
             if isinstance(value, bool) or not isinstance(value, int):
                 raise ValueError(f"{name} must be an integer")
-        if not isinstance(self.basis, str) or not self.basis.strip():
-            raise ValueError("basis must be a non-empty string")
-        object.__setattr__(self, "basis", self.basis.strip())
+        object.__setattr__(self, "basis", _normalize_basis(self.basis))
         if self.xc is not None:
             if not isinstance(self.xc, str) or not self.xc.strip():
                 raise ValueError("xc must be a non-empty string or None")
