@@ -91,9 +91,13 @@ Other functionals and UHF on the same set, with the wall time for all 13 sites o
 | SCAN, `grid_level=5` | -0.75 | 0.27 | -0.40 | 0.20 | 148 s |
 | r2SCAN, default grid | -0.77 | 0.28 | -0.43 | 0.22 | 72 s |
 | r2SCAN, `grid_level=5` | -0.77 | 0.28 | -0.43 | 0.22 | 135 s |
+| CAM-B3LYP | -0.79 | 0.30 | -0.49 | 0.28 | 49 s |
+| ωB97X | -0.42 | 0.34 | -0.17 | 0.32 | 51 s |
+| ωB97X-V | -0.37 | 0.32 | -0.11 | 0.30 | 141 s |
 | UHF (11 sites) | -0.54 | 0.55 | -0.16 | 0.73 | 37 s; FCH failed for the CO and HCN carbon edges |
 
-- SCAN and r2SCAN are the most accurate. r2SCAN gives the same results with the default grid as with `grid_level=5` and runs twice as fast as SCAN, so it is the better choice of the two (r2SCAN: Furness et al., J. Phys. Chem. Lett. 11, 8208 (2020), https://doi.org/10.1021/acs.jpclett.0c02405).
+- r2SCAN and SCAN give the smallest spread, which matters most for comparing edges between molecules. ωB97X and ωB97X-V have smaller mean errors but a larger spread, and they describe the region above the first peak better ([Spectral shape](#spectral-shape)).
+- SCAN and r2SCAN are the most accurate of the semilocal functionals. r2SCAN gives the same results with the default grid as with `grid_level=5` and runs twice as fast as SCAN, so it is the better choice of the two (r2SCAN: Furness et al., J. Phys. Chem. Lett. 11, 8208 (2020), https://doi.org/10.1021/acs.jpclett.0c02405).
 - UKS is preferable to UHF: UHF errors spread over more than 2 eV (SD 0.55-0.73 eV), and the carbon-edge FCH of CO and HCN did not converge.
 - Spin purification raises each site by 0.17-0.73 eV with SCAN (0.13-0.61 eV with PBE). The shift is largest for the carbon edges of CO and CO2 (about 0.7 eV) and about 0.2 eV for most oxygen edges. It reduces both the mean error and the spread for every functional, but not for UHF.
 - `xch_reference="density"` lowers every transition by a further 0.4-0.8 eV and leaves the spread unchanged, so it does not improve relative positions between molecules either.
@@ -117,6 +121,18 @@ Other functionals and UHF on the same set, with the wall time for all 13 sites o
 - aug-pcX-1 reproduces aug-cc-pCVTZ with about half the basis functions. `core_valence_basis(structure)` builds this choice.
 - X2C raises the edges by 0.09-0.11 eV (C), 0.19-0.21 eV (N), 0.34-0.39 eV (O) and 0.58-0.64 eV (F), and adds no measurable cost.
 - In H2O and NH3 the lowest transition is weaker than the next one, so the peak assignment there is less certain.
+
+## Spectral shape
+
+The full K-edge spectra of CO, N2, H2O, C2H4, CO2 and H2CO were compared with the absolute oscillator strengths of the gas-phase electron energy-loss spectra of the Hitchcock group (0.7 eV resolution; Hitchcock and Mancini, J. Electron Spectrosc. Relat. Phenom. 67, 1 (1994), https://doi.org/10.1016/0368-2048(94)87001-2). Geometries are the unrelaxed G2 structures from `ase.build.molecule`. The calculations use aug-pcX-1 (aug-pcseg-1 on H) with two extra diffuse shells, spin purification, f1+f2, and Gaussians of 0.7 eV full width; each calculated spectrum is shifted onto the measured first peak and scaled to $df/dE$ ([method](method.md#intensity-and-broadening)).
+
+![Calculated and measured K-edge spectra](figures/spectral_shape.png)
+
+- The first (π*) peak has the right shape and an integrated intensity 1.0-1.5 times the measured one for every functional and basis tested. Measured peaks are broader because they contain vibrational structure, which a single geometry does not.
+- Features between the first peak and the ionization threshold, mostly Rydberg states, appear 2-5 eV too high with r2SCAN. Every peak above the first takes its energy from an FCH orbital energy plus the rigid XCH shift ([method](method.md#energies)). The compact π* orbital is overbound in the FCH relative to diffuse orbitals: for N2, $-\varepsilon_\text{LUMO}$ is 15.2 eV, while $E_\text{FCH} - E_\text{XCH}$ is 9.6 eV and the measured ionization threshold lies 9.07 eV above π*. The shift that places π* correctly therefore pushes the Rydberg states up, above the ionization threshold in N2, where the first measured Rydberg state lies 5.28 eV above π* (Chen, Ma, and Sette, Phys. Rev. A 40, 6737 (1989), https://doi.org/10.1103/PhysRevA.40.6737). Extra diffuse functions, aug-pcX-2 and the plane-wave mbxas-qe give the same spacing. Exact exchange reduces the error by about 1 eV with B3LYP and 2 eV with CAM-B3LYP and ωB97X. With PBE, a separate ΔSCF calculation for each state places the first four N2 Rydberg states within 0.1-0.4 eV of experiment.
+- Above the ionization threshold the measured continuum is smooth, while a finite Gaussian basis gives discrete states.
+- f2 shake-up changes these spectra little within 20 eV of the edge.
+- For positions of the first peak across molecules, use r2SCAN; for structure above it, a range-separated hybrid such as ωB97X is better.
 
 ## Performance
 
