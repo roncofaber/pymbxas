@@ -7,7 +7,11 @@ Entries describe what changed for someone using the package. Conventions in `AGE
 ### Upgrade notes
 - Remove `localization` from `CalculationConfig` calls; core orbitals are always localized with IBO.
 
+### Added
+- `CalculationConfig.density_fit` selects density fitting or exact two-electron integrals
+
 ### Changed
+- Density fitting is on by default for molecular calculations; excitation energies change by a few meV at most
 - The `localization` setting and Boys localization were removed
 - Only elements with several atoms have their core orbitals localized, each element separately with IBO
 

@@ -155,6 +155,7 @@ class PySCFMBXAS:
                 "calculator": self.calculation.method,
                 "xc": self.calculation.xc,
                 "basis": self.calculation.basis,
+                "density fitting": self.calculation.density_fit,
                 "XCH alignment": (
                     excitation_config.xch_reference.value
                     if excitation_config.xch else "off"),
@@ -299,6 +300,7 @@ class PySCFMBXAS:
         # generate KS calculator
         gs_calc = make_pyscf_calculator(gs_mol, xc, pbc=pbc, solvent=solvent,
                                         calc_type=calc_type, dens_fit=None,
+                                        density_fit=self.calculation.density_fit,
                                         calc_name=os.path.join(
                                             self.runtime.work_directory, "gs"),
                                         save=(self.checkpoint is not None and
@@ -538,8 +540,11 @@ class PySCFMBXAS:
                     "Checkpoint uses an older calculation configuration layout; "
                     "re-run the calculation with this PyMBXAS version")
             self.structure        = h5.read_structure(f, "structure")
+            # Checkpoints written before density fitting existed used exact integrals.
+            calculation = {"density_fit": False,
+                           **h5.read_json(f, "calculation_config")}
             self._calculation = CalculationConfig.from_dict(
-                h5.read_json(f, "calculation_config")).snapshot()
+                calculation).snapshot()
             self._gs_scf = SCFConfig.from_dict(
                 h5.read_json(f, "gs_scf_config")).snapshot()
             self._ground_state_provenance = h5.read_json(
