@@ -189,6 +189,20 @@ def test_x2c_raises_the_oxygen_edge(tmp_path):
     assert 0.2 < first[True] - first[False] < 0.6
 
 
+def test_doublet_radical_excites_both_spin_channels(tmp_path):
+    from pymbxas.config import ExcitationConfig
+
+    obj = PySCFMBXAS(ase.build.molecule("OH"), checkpoint=None,
+                     calculation=CalculationConfig(xc="lda", basis="def2-svpd",
+                                                   spin=1))
+    for channel in ("alpha", "beta"):
+        obj.run("O", excitation=ExcitationConfig(channel=channel),
+                runtime=RuntimeConfig(work_directory=tmp_path),
+                logging=LoggingConfig(pymbxas_verbosity=1, pyscf_verbosity=0,
+                                      pyscf_console=False))
+    assert sorted(exc.channel for exc in obj.excitations) == [0, 1]
+
+
 def test_default_spin_purification_shifts_by_mixed_minus_triplet(tmp_path):
     from pymbxas.config import ExcitationConfig
     from pymbxas.mbxas.mbxas import run_MBXAS_pyscf
