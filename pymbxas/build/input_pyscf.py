@@ -35,7 +35,8 @@ def make_density_fitter(mol, pbc, cderi=False):
 
 # Function to make a pyscf calculator that both work with PBC and not.
 def make_pyscf_calculator(mol, xc=None, calc_type="UKS", pbc=False, solvent=None,
-                          dens_fit=None, density_fit=False, calc_name=None,
+                          dens_fit=None, density_fit=False, x2c=False,
+                          calc_name=None,
                           save=False, is_gpu=False,
                           max_cycle=100, conv_tol=None, grid_level=None):
 
@@ -61,6 +62,8 @@ def make_pyscf_calculator(mol, xc=None, calc_type="UKS", pbc=False, solvent=None
             calc = getattr(dft, calc_type)(mol, xc=xc)
         else:
             raise ValueError("calc_type '{}' must contain 'HF' or 'KS'. Supported types: 'RHF', 'UHF', 'RKS', 'UKS'".format(calc_type))
+        if x2c:
+            calc = calc.x2c()
         if density_fit:
             calc = calc.density_fit()
 

@@ -162,6 +162,19 @@ def test_density_fitting_matches_exact_excitation_energies(tmp_path):
     assert np.allclose(energies[True], energies[False], rtol=0, atol=5e-3)
 
 
+def test_x2c_raises_the_oxygen_edge(tmp_path):
+    first = {}
+    for x2c in (False, True):
+        obj = PySCFMBXAS(
+            ase.build.molecule("H2O"), checkpoint=None,
+            calculation=CalculationConfig(xc="lda", basis="def2-svpd", x2c=x2c))
+        obj.run("O", runtime=RuntimeConfig(work_directory=tmp_path),
+                logging=LoggingConfig(pymbxas_verbosity=1, pyscf_verbosity=0,
+                                      pyscf_console=False))
+        first[x2c] = obj.excitations[0].mbxas["energies"].min() * units.Ha
+    assert 0.2 < first[True] - first[False] < 0.6
+
+
 def test_default_spin_purification_shifts_by_mixed_minus_triplet(tmp_path):
     from pymbxas.config import ExcitationConfig
     from pymbxas.mbxas.mbxas import run_MBXAS_pyscf

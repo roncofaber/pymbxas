@@ -156,6 +156,7 @@ class PySCFMBXAS:
                 "xc": self.calculation.xc,
                 "basis": self.calculation.basis,
                 "density fitting": self.calculation.density_fit,
+                "X2C": self.calculation.x2c,
                 "XCH alignment": (
                     excitation_config.xch_reference.value
                     if excitation_config.xch else "off"),
@@ -304,6 +305,7 @@ class PySCFMBXAS:
         gs_calc = make_pyscf_calculator(gs_mol, xc, pbc=pbc, solvent=solvent,
                                         calc_type=calc_type, dens_fit=None,
                                         density_fit=self.calculation.density_fit,
+                                        x2c=self.calculation.x2c,
                                         calc_name=os.path.join(
                                             self.runtime.work_directory, "gs"),
                                         save=(self.checkpoint is not None and

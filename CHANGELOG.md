@@ -4,6 +4,9 @@ Entries describe what changed for someone using the package. Conventions in `AGE
 
 ## [Unreleased]
 
+### Added
+- `CalculationConfig.x2c` adds scalar relativity with spin-free X2C
+
 ### Changed
 - The default functional is r2SCAN instead of B3LYP
 - Spin purification is on by default for closed-shell XCH calculations; `ExcitationConfig.spin_purification` defaults to `None` (automatic)

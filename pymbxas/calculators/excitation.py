@@ -307,6 +307,7 @@ class Excitation(object):
                                          pbc=pbc, solvent=solvent,
                                          dens_fit=df_obj,
                                          density_fit=calculation.density_fit,
+                                         x2c=calculation.x2c,
                                          calc_name=os.path.join(
                                              runtime.work_directory,
                                              f"{self.symbol}_{self.ato_idx}_fch"),
@@ -498,6 +499,7 @@ class Excitation(object):
                                          pbc=pbc, solvent=solvent,
                                          dens_fit=df_obj,
                                          density_fit=calculation.density_fit,
+                                         x2c=calculation.x2c,
                                          calc_name=os.path.join(
                                              runtime.work_directory,
                                              f"{self.symbol}_{self.ato_idx}_{stage}"),

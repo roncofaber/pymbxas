@@ -213,6 +213,7 @@ class CalculationConfig(_ConfigTemplate):
     solvent: Optional[float] = None
     pbc: Optional[bool] = None
     density_fit: bool = True
+    x2c: bool = False
 
     def __post_init__(self):
         for name in ("charge", "spin"):
@@ -237,6 +238,10 @@ class CalculationConfig(_ConfigTemplate):
             raise ValueError("pbc must be a boolean or None")
         if not isinstance(self.density_fit, bool):
             raise ValueError("density_fit must be a boolean")
+        if not isinstance(self.x2c, bool):
+            raise ValueError("x2c must be a boolean")
+        if self.x2c and self.pbc:
+            raise ValueError("x2c is not supported with pbc")
 
     def to_dict(self):
         return {item.name: getattr(self, item.name) for item in fields(self)}
