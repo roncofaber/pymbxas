@@ -166,9 +166,7 @@ class SCFConfig(_ConfigTemplate):
     convergence_tolerance: Optional[float] = None
     grid_level: Optional[int] = None
     diis_cycles: int = 50
-    mixing_cycles: int = 30
     damping: float = 0.2
-    level_shift: float = 0.2
     second_order: bool = False
 
     def __post_init__(self):
@@ -186,12 +184,9 @@ class SCFConfig(_ConfigTemplate):
                 or self.grid_level < 0):
             raise ValueError("grid_level must be a non-negative integer or None")
         recovery = normalize_scf_recovery_settings(
-            self.diis_cycles, self.mixing_cycles, self.damping,
-            self.level_shift, self.second_order)
+            self.diis_cycles, self.damping, self.second_order)
         object.__setattr__(self, "diis_cycles", recovery["scf_diis_cycles"])
-        object.__setattr__(self, "mixing_cycles", recovery["scf_mixing_cycles"])
         object.__setattr__(self, "damping", recovery["scf_damping"])
-        object.__setattr__(self, "level_shift", recovery["scf_level_shift"])
         object.__setattr__(self, "second_order", recovery["scf_second_order"])
 
     def to_dict(self):
@@ -199,6 +194,10 @@ class SCFConfig(_ConfigTemplate):
 
     @classmethod
     def from_dict(cls, values):
+        # Checkpoints written before the SCF recovery was simplified carry these.
+        if isinstance(values, Mapping):
+            values = {key: value for key, value in values.items()
+                      if key not in ("mixing_cycles", "level_shift")}
         return cls(**_strict_mapping(cls, values))
 
 

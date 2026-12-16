@@ -14,19 +14,17 @@ from pymbxas.io import h5
 def test_scf_config_validates_and_normalizes_values():
     config = SCFConfig(
         max_cycles=150, convergence_tolerance=1e-8, grid_level=4,
-        diis_cycles=40, mixing_cycles=20, damping=1, level_shift=0,
-        second_order=True)
+        diis_cycles=40, damping=1, second_order=True)
     assert config.max_cycles == 150
     assert config.convergence_tolerance == pytest.approx(1e-8)
     assert config.damping == pytest.approx(1.0)
-    assert config.level_shift == pytest.approx(0.0)
 
 
 @pytest.mark.parametrize("kwargs", [
     {"max_cycles": 0}, {"max_cycles": True},
     {"convergence_tolerance": 0}, {"grid_level": -1},
     {"grid_level": True}, {"diis_cycles": 0},
-    {"mixing_cycles": -1}, {"damping": -0.1},
+    {"damping": -0.1},
     {"second_order": "yes"},
 ])
 def test_scf_config_rejects_invalid_values(kwargs):

@@ -62,7 +62,7 @@ The f2/f1 difference between the two Gaussian bases is as large as the differenc
 
 ## Benchmark against experiment
 
-The first K-edge peak of 13 small molecules, compared with the experimental values compiled in Table 1 of Hait and Head-Gordon (J. Phys. Chem. Lett. 11, 775 (2020), https://doi.org/10.1021/acs.jpclett.9b03661). Each site is a single GS, FCH and XCH calculation with UKS in the beta channel, with aug-cc-pCVTZ on C, N, O and F and aug-cc-pVTZ on H (from the Basis Set Exchange), ASE's reference geometries, and density fitting. SCAN uses `grid_level=5`. The table lists the computed lowest transition minus experiment, in eV, for the default `xch_reference="lumo"`, the same with `spin_purification=True`, and `xch_reference="density"`.
+The first K-edge peak of 13 small molecules, compared with the experimental values compiled in Table 1 of Hait and Head-Gordon (J. Phys. Chem. Lett. 11, 775 (2020), https://doi.org/10.1021/acs.jpclett.9b03661). Each site is a single GS, FCH and XCH calculation in the beta channel, with aug-cc-pCVTZ on C, N, O and F and aug-cc-pVTZ on H (from the Basis Set Exchange), ASE's reference geometries, density fitting and default SCF settings. SCAN uses `grid_level=5`. The table lists the computed lowest transition minus experiment, in eV, for the default `xch_reference="lumo"`, the same with `spin_purification=True`, and `xch_reference="density"`.
 
 | Molecule | Edge | Expt. (eV) | PBE lumo | PBE lumo, purified | PBE density | SCAN lumo | SCAN lumo, purified | SCAN density |
 |---|---|---|---|---|---|---|---|---|
@@ -82,11 +82,22 @@ The first K-edge peak of 13 small molecules, compared with the experimental valu
 | **Mean error** | | | -1.61 | -1.32 | -2.12 | -0.75 | -0.40 | -1.29 |
 | **Standard deviation** | | | 0.35 | 0.31 | 0.40 | 0.27 | 0.20 | 0.29 |
 
-- SCAN is about 0.9 eV closer to experiment than PBE and has a smaller spread.
-- Spin purification raises each site by 0.17-0.73 eV with SCAN (0.13-0.61 eV with PBE). The shift is largest for the carbon edges of CO and CO2 (about 0.7 eV) and about 0.2 eV for most oxygen edges. It reduces both the mean error and the spread.
+Other functionals and UHF on the same set, with the wall time for all 13 sites on the GPU (including the triplet XCH for spin purification):
+
+| Method | Mean error | SD | Mean error, purified | SD, purified | Wall time |
+|---|---|---|---|---|---|
+| PBE | -1.61 | 0.35 | -1.32 | 0.31 | 44 s |
+| B3LYP | -0.79 | 0.34 | -0.50 | 0.33 | 44 s |
+| SCAN, `grid_level=5` | -0.75 | 0.27 | -0.40 | 0.20 | 148 s |
+| r2SCAN, default grid | -0.77 | 0.28 | -0.43 | 0.22 | 72 s |
+| r2SCAN, `grid_level=5` | -0.77 | 0.28 | -0.43 | 0.22 | 135 s |
+| UHF (11 sites) | -0.54 | 0.55 | -0.16 | 0.73 | 37 s; FCH failed for the CO and HCN carbon edges |
+
+- SCAN and r2SCAN are the most accurate. r2SCAN gives the same results with the default grid as with `grid_level=5` and runs twice as fast as SCAN, so it is the better choice of the two (r2SCAN: Furness et al., J. Phys. Chem. Lett. 11, 8208 (2020), https://doi.org/10.1021/acs.jpclett.0c02405).
+- UKS is preferable to UHF: UHF errors spread over more than 2 eV (SD 0.55-0.73 eV), and the carbon-edge FCH of CO and HCN did not converge.
+- Spin purification raises each site by 0.17-0.73 eV with SCAN (0.13-0.61 eV with PBE). The shift is largest for the carbon edges of CO and CO2 (about 0.7 eV) and about 0.2 eV for most oxygen edges. It reduces both the mean error and the spread for every functional, but not for UHF.
 - `xch_reference="density"` lowers every transition by a further 0.4-0.8 eV and leaves the spread unchanged, so it does not improve relative positions between molecules either.
 - Scalar relativistic effects, which are not included, would raise the values by about 0.1 eV (C) to 0.6 eV (F). Spin-pure ROKS with SCAN and the same basis reaches a root-mean-square error of about 0.3 eV on a larger set that includes these molecules (same reference).
-- With SCAN, the purified N2 calculation needed `diis_cycles=150` for the triplet XCH; the default 50 + 30 cycles ended just short of convergence.
 - In H2O and NH3 the lowest transition is weaker than the next one, so the peak assignment there is less certain.
 
 ## Performance
@@ -103,5 +114,5 @@ Wall time for one site (GS, FCH, XCH and MBXAS) on one workstation: AMD EPYC 730
 - Use the GPU with density fitting (the default). It is 2-7 times faster than the CPU here.
 - Without density fitting the GPU is slower than the CPU for small molecules: four-index integrals need double precision, which workstation GPUs such as the RTX A5500 run at a small fraction of their single-precision speed. Data-centre GPUs (A100, H100) do not have this limitation.
 - Density fitting changes excitation energies by less than 1 meV with aug-cc-pCVTZ and by up to 4 meV with def2-SVPD; total energies change by a few meV, which cancels in the differences. On the CPU, density fitting saves less, because the exchange-correlation integration on the grid dominates.
-- `spin_purification=True` adds one SCF per site: 53 s instead of 40 s for the 13 PBE sites and 187 s instead of 135 s for SCAN on the GPU.
-- An SCF that does not converge costs the most: each FCH or XCH stage runs up to `diis_cycles` + `mixing_cycles` iterations (50 + 30 by default) before failing.
+- `spin_purification=True` adds one SCF per site, about 10-30% of the wall time.
+- An SCF that does not converge costs the most: each FCH or XCH stage runs up to `max_cycles` iterations (100 by default) before failing.

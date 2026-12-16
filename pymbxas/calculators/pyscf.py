@@ -165,8 +165,8 @@ class PySCFMBXAS:
                     excitation_config.mom_warmup_calls
                     if excitation_config.occupation.value == "mixed"
                     else None),
-                "SCF DIIS / mixing cycles": (
-                    f"{fch_config.diis_cycles} / {fch_config.mixing_cycles}"),
+                "SCF max / DIIS cycles": (
+                    f"{fch_config.max_cycles} / {fch_config.diis_cycles}"),
                 "second-order recovery": fch_config.second_order,
             }))
         self.logger.info("")

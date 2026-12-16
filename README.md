@@ -78,7 +78,7 @@ from pymbxas import (
 )
 
 gs_scf = SCFConfig(max_cycles=120)
-fch_scf = gs_scf.copy().set(mixing_cycles=30)
+fch_scf = gs_scf.copy().set(diis_cycles=60)
 xch_scf = fch_scf.copy()
 
 calc = PySCFMBXAS(

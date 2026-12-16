@@ -6,12 +6,16 @@ Entries describe what changed for someone using the package. Conventions in `AGE
 
 ### Upgrade notes
 - Remove `localization` from `CalculationConfig` calls; core orbitals are always localized with IBO.
+- Remove `mixing_cycles` and `level_shift` from `SCFConfig` calls.
+- Install PySCF 2.15.1 or later, and GPU4PySCF 1.9.3 or later for GPU runs.
 
 ### Added
 - `ExcitationConfig.spin_purification` aligns spectra to the spin-purified singlet XCH energy
 - `CalculationConfig.density_fit` selects density fitting or exact two-electron integrals
 
 ### Changed
+- FCH and XCH converge to 1e-7 Ha by default instead of 1e-9 Ha; computed energies change by under 1 meV
+- `max_cycles` bounds the total FCH and XCH iterations; the fallback stage restarts DIIS with damping and no level shift
 - Density fitting is on by default for molecular calculations; excitation energies change by a few meV at most
 - The `localization` setting and Boys localization were removed
 - Only elements with several atoms have their core orbitals localized, each element separately with IBO

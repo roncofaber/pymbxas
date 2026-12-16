@@ -39,9 +39,7 @@ GEOMETRY_TAG = "dftgeom"
 DEFAULT_XC = "pbe"
 DFT_VERBOSE = 4
 SCF_DIIS_CYCLES = 50
-SCF_MIXING_CYCLES = 150
 SCF_DAMPING = 0.2
-SCF_LEVEL_SHIFT = 0.2
 SCF_SECOND_ORDER = False
 ORBITAL_ENERGY_WINDOW = (-10.0, 10.0)
 ORBITAL_MIN_OVERLAP = 0.05
@@ -119,9 +117,7 @@ def load_or_calculate(here, output_paths, recalculate, use_gpu, xc, basis,
         convergence_tolerance=1e-5 if quick else 1e-6,
         grid_level=1 if quick else 3,
         diis_cycles=SCF_DIIS_CYCLES,
-        mixing_cycles=SCF_MIXING_CYCLES,
         damping=SCF_DAMPING,
-        level_shift=SCF_LEVEL_SHIFT,
         second_order=SCF_SECOND_ORDER,
     )
     excitation = ExcitationConfig(

@@ -314,7 +314,7 @@ def test_adaptive_constrained_solver_gpu(tmp_path):
         "O", excitation=ExcitationConfig(xch=False, occupation="mixed"),
         fch_scf=SCFConfig(
             max_cycles=30, convergence_tolerance=1e-8,
-            diis_cycles=1, mixing_cycles=1, second_order=True),
+            diis_cycles=1, second_order=True),
         runtime=RuntimeConfig(work_directory=tmp_path, device="gpu"),
         logging=LoggingConfig(
             pymbxas_verbosity=3, pymbxas_logfile="adaptive-gpu.log",
@@ -323,4 +323,4 @@ def test_adaptive_constrained_solver_gpu(tmp_path):
     assert len(obj.excitations) == 1
     log = (tmp_path / "adaptive-gpu.log").read_text()
     assert "solver path" in log
-    assert "DIIS -> stabilized DIIS -> second-order SCF" in log
+    assert "DIIS -> damped DIIS -> second-order SCF" in log

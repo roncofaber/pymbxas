@@ -73,19 +73,18 @@ def test_adaptive_scf_uses_stabilized_diis_then_second_order():
     calculator = _FakeSCF()
     result = run_constrained_scf(
         calculator, np.zeros((2, 2, 2)), logging.getLogger("test"),
-        max_cycle=100, diis_cycles=20, mixing_cycles=10,
-        damping=0.25, level_shift=0.15, second_order=True)
+        max_cycle=100, diis_cycles=20, damping=0.25, second_order=True)
 
     assert result.converged
     assert [item.solver for item in result._pymbxas_scf_attempts] == [
-        "DIIS", "stabilized DIIS", "second-order SCF"]
-    assert [item.cycles for item in result._pymbxas_scf_attempts] == [20, 10, 4]
+        "DIIS", "damped DIIS", "second-order SCF"]
+    assert [item.cycles for item in result._pymbxas_scf_attempts] == [20, 20, 4]
     assert calculator.damp == pytest.approx(0.25)
-    assert calculator.level_shift == pytest.approx(0.15)
+    assert calculator.level_shift == 0.0
     assert calculator.diis_start_cycle == 3
     assert np.all(calculator.kernel_calls[1] == 1.0)
     assert np.all(result.inputs[0] == 2.0)
-    assert result.max_cycle == 70
+    assert result.max_cycle == 60
 
 
 def test_adaptive_scf_leaves_easy_convergence_on_original_path():
@@ -105,13 +104,14 @@ def test_adaptive_scf_does_not_bypass_constraint_by_default():
     calculator = _FakeSCF()
     result = run_constrained_scf(
         calculator, np.zeros((2, 2, 2)), logging.getLogger("test"),
-        max_cycle=100, diis_cycles=20, mixing_cycles=10)
+        max_cycle=100, diis_cycles=20)
 
     assert result is calculator
     assert not result.converged
     assert calculator.newton_calls == 0
     assert [item.solver for item in result._pymbxas_scf_attempts] == [
-        "DIIS", "stabilized DIIS"]
+        "DIIS", "damped DIIS"]
+    assert sum(item.cycles for item in result._pymbxas_scf_attempts) == 100
 
 
 @pytest.mark.parametrize(
@@ -119,9 +119,7 @@ def test_adaptive_scf_does_not_bypass_constraint_by_default():
     [
         {"max_cycle": 0},
         {"max_cycle": 10, "diis_cycles": 0},
-        {"max_cycle": 10, "mixing_cycles": -1},
         {"max_cycle": 10, "damping": -0.1},
-        {"max_cycle": 10, "level_shift": -0.1},
     ],
 )
 def test_adaptive_scf_validates_settings(kwargs):
@@ -132,19 +130,16 @@ def test_adaptive_scf_validates_settings(kwargs):
 
 
 def test_recovery_setting_normalization():
-    assert normalize_scf_recovery_settings(40, 20, 0.3, 0.1) == {
+    assert normalize_scf_recovery_settings(40, 0.3) == {
         "scf_diis_cycles": 40,
-        "scf_mixing_cycles": 20,
         "scf_damping": 0.3,
-        "scf_level_shift": 0.1,
         "scf_second_order": False,
     }
-    for args in ((True, 20, 0.2, 0.2), (40, -1, 0.2, 0.2),
-                 (40, 20, True, 0.2), (40, 20, 0.2, -0.1)):
+    for args in ((True, 0.2), (0, 0.2), (40, True), (40, -0.1)):
         with pytest.raises(ValueError):
             normalize_scf_recovery_settings(*args)
     with pytest.raises(ValueError, match="scf_second_order"):
-        normalize_scf_recovery_settings(40, 20, 0.2, 0.2, "yes")
+        normalize_scf_recovery_settings(40, 0.2, "yes")
 
 
 def test_fch_state_diagnostics_recognizes_a_pure_target_doublet():
