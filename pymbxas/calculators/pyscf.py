@@ -159,6 +159,7 @@ class PySCFMBXAS:
                 "XCH alignment": (
                     excitation_config.xch_reference.value
                     if excitation_config.xch else "off"),
+                "spin purification": excitation_config.spin_purification,
                 "occupation method": excitation_config.occupation.value,
                 "MOM warm-up calls": (
                     excitation_config.mom_warmup_calls
@@ -504,7 +505,7 @@ class PySCFMBXAS:
                 h5.write_json(group, "xch_scf_config", exc.xch_scf.to_dict())
                 h5.write_json(group, "provenance", exc.provenance)
 
-                for name in ("fch", "xch"):
+                for name in ("fch", "xch", "xch_triplet"):
                     if name not in exc.data:
                         continue
                     sub = group.create_group(name)

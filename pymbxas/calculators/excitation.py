@@ -29,6 +29,7 @@ from pymbxas.mbxas.mbxas import core_hole_index, run_MBXAS_pyscf
 from pymbxas.calculators.maxvol import apply_occupation_method
 from pymbxas.calculators.scf import run_constrained_scf
 import numpy as np
+from ase import units
 from pyscf.scf import uhf
 
 #%%
@@ -184,7 +185,8 @@ class Excitation(object):
                 h5.read_json(group, "xch_scf_config")).snapshot()
             exc.provenance = h5.read_json(group, "provenance")
 
-            names      = [name for name in ("fch", "xch") if name in group]
+            names      = [name for name in ("fch", "xch", "xch_triplet")
+                          if name in group]
             exc.output = {name: h5.read_text(group[name], "output") for name in names}
             exc.mbxas  = {name: group["mbxas"][name][()] for name in group["mbxas"]}
 
@@ -201,6 +203,10 @@ class Excitation(object):
             logger, site=f"{self.symbol}:{self.ato_idx}")
         site_logger.info("Excitation")
         
+        if self.config.spin_purification and calculation.spin != 0:
+            raise ValueError(
+                "spin_purification requires a closed-shell ground state (spin=0)")
+
         # run FCH
         self._run_fch(
             structure, gs_data, calculation, df_obj,
@@ -213,6 +219,11 @@ class Excitation(object):
                 structure, gs_data, calculation, df_obj,
                 with_log_context(site_logger, stage="XCH"), runtime,
                 logging_config, checkpoint)
+            if self.config.spin_purification:
+                self._run_xch(
+                    structure, gs_data, calculation, df_obj,
+                    with_log_context(site_logger, stage="XCH triplet"),
+                    runtime, logging_config, checkpoint, triplet=True)
         else:
             with_log_context(site_logger, stage="XCH").info(
                 "Alignment skipped; returned energies are raw FCH eigenvalues")
@@ -387,7 +398,12 @@ class Excitation(object):
 
     # run the XCH calculation
     def _run_xch(self, structure, gs_data, calculation, df_obj, logger,
-                 runtime, logging_config, checkpoint):
+                 runtime, logging_config, checkpoint, triplet=False):
+        """Run the XCH state, or with triplet=True its M_S = +-1 partner.
+
+        The triplet keeps the FCH core hole and adds the electron to the
+        lowest empty orbital of the other spin channel.
+        """
         
         start_time = time.time()
         
@@ -400,6 +416,11 @@ class Excitation(object):
         solvent   = calculation.solvent
         calc_type = calculation.method
         scf_config = self.xch_scf
+        stage = "xch_triplet" if triplet else "xch"
+        label = "XCH triplet" if triplet else "XCH"
+        electron_channel = 1 - self.channel if triplet else self.channel
+        if triplet:
+            spin += 4 * self.channel - 2
         occupation_method = self.config.occupation.value
         maxvol_warmup_calls = self.config.mom_warmup_calls
         logger.info("Starting calculation\n%s", format_log_fields({
@@ -423,15 +444,16 @@ class Excitation(object):
         S = data.mol.intor("int1e_ovlp")
         hole_idx = _fch_core_hole_index(
             data, gs_data, self.channel, self.orb_idx, S)
-        target_idx = _xch_target_index(data, hole_idx, self.channel)
-        if _as_numpy(occupation[self.channel])[target_idx] != 0:
+        target_idx = _xch_target_index(
+            data, -1 if triplet else hole_idx, electron_channel)
+        if _as_numpy(occupation[electron_channel])[target_idx] != 0:
             raise RuntimeError(
                 f"Selected XCH target orbital {target_idx} is already occupied")
-        occupation[self.channel][target_idx] = 1
+        occupation[electron_channel][target_idx] = 1
 
         intended_counts = list(_occupation_counts(occupation))
         expected_counts = list(data.nelec)
-        expected_counts[self.channel] += 1
+        expected_counts[electron_channel] += 1
         if intended_counts != expected_counts:
             raise RuntimeError(
                 f"XCH target has electron counts {tuple(intended_counts)}, "
@@ -448,7 +470,7 @@ class Excitation(object):
                               is_gpu=runtime.is_gpu, append=True,
                               log_context={
                                   "site": f"{self.symbol}:{self.ato_idx}",
-                                  "stage": "XCH",
+                                  "stage": label,
                                   "channel": ("alpha", "beta")[self.channel],
                                   "calculator": calc_type.upper(),
                                   "xc": (("LDA" if xc is None else xc)
@@ -466,7 +488,7 @@ class Excitation(object):
                                          density_fit=calculation.density_fit,
                                          calc_name=os.path.join(
                                              runtime.work_directory,
-                                             f"{self.symbol}_{self.ato_idx}_xch"),
+                                             f"{self.symbol}_{self.ato_idx}_{stage}"),
                                          save=(checkpoint is not None and
                                                checkpoint.pyscf_chkfiles),
                                          is_gpu=runtime.is_gpu,
@@ -494,9 +516,9 @@ class Excitation(object):
                 level_shift=scf_config.level_shift,
                 second_order=scf_config.second_order)
             if not xch_calc.converged:
-                raise RuntimeError("XCH SCF did not converge for {} atom #{}".format(
-                    self.symbol, self.ato_idx))
-            _validate_electron_counts("XCH", xch_calc)
+                raise RuntimeError("{} SCF did not converge for {} atom #{}".format(
+                    label, self.symbol, self.ato_idx))
+            _validate_electron_counts(label, xch_calc)
 
             xch_coeff = _as_numpy(xch_calc.mo_coeff[self.channel])
             xch_occ = _as_numpy(xch_calc.mo_occ[self.channel])
@@ -508,19 +530,23 @@ class Excitation(object):
             core_overlap = float(core_overlaps.max()) if core_overlaps.size else 0.0
             if core_overlap < CORE_HOLE_OVERLAP_TOL:
                 raise RuntimeError(
-                    "XCH core hole collapsed for {} atom #{} "
+                    "{} core hole collapsed for {} atom #{} "
                     "(overlap {:.5f} < {})".format(
-                        self.symbol, self.ato_idx, core_overlap,
+                        label, self.symbol, self.ato_idx, core_overlap,
                         CORE_HOLE_OVERLAP_TOL))
 
+            if triplet:
+                xch_occ = _as_numpy(xch_calc.mo_occ[electron_channel])
+                xch_overlap = (_as_numpy(xch_calc.mo_coeff[electron_channel]).T
+                               @ S @ _as_numpy(data.mo_coeff[electron_channel]))
             occupied = np.flatnonzero(xch_occ == 1)
             target_overlaps = np.abs(xch_overlap[occupied, target_idx])
             target_overlap = float(target_overlaps.max()) if target_overlaps.size else 0.0
             if target_overlap < XCH_ORBITAL_OVERLAP_TOL:
                 raise RuntimeError(
-                    "XCH excited electron collapsed for {} atom #{} "
+                    "{} excited electron collapsed for {} atom #{} "
                     "(target MO {} overlap {:.5f} < {})".format(
-                        self.symbol, self.ato_idx, target_idx, target_overlap,
+                        label, self.symbol, self.ato_idx, target_idx, target_overlap,
                         XCH_ORBITAL_OVERLAP_TOL))
             logger.debug(
                 "XCH validation for %s atom #%s: core-hole overlap %.5f, "
@@ -528,8 +554,8 @@ class Excitation(object):
                 self.symbol, self.ato_idx, core_overlap, target_overlap)
         finally:
             # store input/output
-            self.output["xch"] = xch_calc.stdout.log.getvalue()
-            self.data["xch"]   = pyscf_data(xch_calc)
+            self.output[stage] = xch_calc.stdout.log.getvalue()
+            self.data[stage]   = pyscf_data(xch_calc)
 
             # close logfile of mol if exists
             xch_mol.stdout.close()
@@ -550,10 +576,22 @@ class Excitation(object):
         logger.info("Starting calculation")
 
         xch_data = self.data["xch"].to_cpu() if "xch" in self.data else None
+        xch_energy = None
+        if "xch_triplet" in self.data:
+            mixed = float(self.data["xch"].e_tot)
+            triplet = float(self.data["xch_triplet"].e_tot)
+            xch_energy = 2 * mixed - triplet
+            logger.info("Spin purification\n%s", format_log_fields({
+                "E(XCH)": f"{mixed:.8f} Ha",
+                "E(XCH triplet)": f"{triplet:.8f} Ha",
+                "E(XCH purified)": f"{xch_energy:.8f} Ha",
+                "shift": f"{(mixed - triplet) * units.Ha:+.3f} eV",
+            }))
         energies, absorption, mb_ovlp, dip_KS, b_ovlp = run_MBXAS_pyscf(
             gs_data.mol, gs_data.to_cpu(), self.data["fch"].to_cpu(),
             self.orb_idx, channel=self.channel, xch_calc=xch_data,
-            xch_reference=self.config.xch_reference.value)
+            xch_reference=self.config.xch_reference.value,
+            xch_energy=xch_energy)
 
         self.mbxas = {
             "energies"   : energies,

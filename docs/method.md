@@ -58,6 +58,12 @@ $$\varepsilon_\text{ref} = \frac{\mathrm{Tr}\left[(P_\text{XCH} - P_\text{FCH})\
 
 where $P$ are density matrices and $F_\text{FCH}$ is the FCH Fock matrix in the excited channel. If the XCH electron only filled the FCH LUMO, the two references would coincide. In practice the added electron's orbital and the other orbitals relax, and the reference sits higher: for H2O with PBE it is about 0.5 eV above the FCH LUMO, which moves the whole spectrum down by the same amount. The default remains `"lumo"`, which places the first transition exactly at the ΔSCF energy.
 
+**Spin purification.** For a closed-shell molecule, the XCH determinant has two unpaired electrons of opposite spin, the remaining 1s electron and the excited electron. It is an equal mixture of the singlet, which the absorption reaches, and the triplet, and its energy lies about halfway between them, below the singlet. `ExcitationConfig(spin_purification=True)` also computes the triplet XCH, with the same core hole and the excited electron in the other spin channel ($M_S = \pm 1$), and replaces $E_\text{XCH}$ in the alignment by the sum-method singlet energy [12]
+
+$E_\text{XCH}^\text{singlet} = 2 E_\text{XCH} - E_\text{XCH}^\text{triplet}.$
+
+The shift, $E_\text{XCH} - E_\text{XCH}^\text{triplet}$, is 0.1-0.7 eV for the C, N, O and F edges in the [benchmark](spectra.md#benchmark-against-experiment). It moves each site's spectrum rigidly and does not change intensities. It costs one more SCF per site and requires a closed-shell ground state.
+
 ## Intensity and broadening
 
 The isotropic stick intensity is the absorption cross section $\sigma(\omega) \propto \omega |M|^2$ [4], averaged over orientations:
@@ -71,7 +77,7 @@ with $E_f$ in Hartree. `photon_energy_weighting=False` omits the factor $E_f$. A
 - **K-edges with all-electron bases.** Only 1s core holes are supported, and an atom described by an ECP has no 1s orbital to excite.
 - **Molecules only.** The position operator is not periodic, so periodic structures raise an error.
 - **Basis-limited final states.** The empty orbitals depend on the Gaussian basis. Diffuse functions matter near the edge, and states well above the ionization threshold are a discrete stand-in for the continuum.
-- **Spin contamination.** The FCH and XCH states are single unrestricted determinants, so a singlet core excitation is mixed with its triplet partner. This lowers the XCH energy, and with it the whole spectrum, compared with spin-pure methods (see the [benchmark](spectra.md#benchmark-against-experiment)).
+- **Spin contamination.** The FCH and XCH states are single unrestricted determinants, so a singlet core excitation is mixed with its triplet partner. This lowers the XCH energy, and with it the whole spectrum, unless `spin_purification=True` is used.
 - **No relativistic correction.** Scalar relativistic effects bind 1s electrons more tightly and raise K-edge energies by about 0.1 eV (C) to 0.6 eV (F) [11].
 - **Rigid alignment.** XCH fixes the lowest transition; higher transitions inherit the functional's FCH orbital-energy errors.
 - **Reference determinant.** The reference $A$ is built from the converged FCH occupations as they are. No reference reselection is done after SCF; for a molecule at a single k-point, the corresponding energy correction in [10] vanishes.
@@ -94,5 +100,6 @@ with $E_f$ in Hartree. `photon_energy_weighting=False` omits the factor $E_f$. A
 9. A. T. B. Gilbert, N. A. Besley, P. M. W. Gill, *Self-consistent field calculations of excited states using the maximum overlap method (MOM)*, J. Phys. Chem. A **112**, 13164 (2008). https://doi.org/10.1021/jp801738f
 10. The MBXAS implementation in Quantum ESPRESSO (`mbxas-qe`), described in [1-3].
 11. D. Hait, M. Head-Gordon, *Highly accurate prediction of core spectra of molecules at density functional theory cost: attaining sub-electronvolt error from a restricted open-shell Kohn-Sham approach*, J. Phys. Chem. Lett. **11**, 775 (2020). https://doi.org/10.1021/acs.jpclett.9b03661
+12. T. Ziegler, A. Rauk, E. J. Baerends, *On the calculation of multiplet energies by the Hartree-Fock-Slater method*, Theor. Chim. Acta **43**, 261 (1977). https://doi.org/10.1007/BF00551551
 
 The molecular amplitude follows the CleaRIXS code by S. Roychoudhury: https://github.com/subhayanroychoudhury/CleaRIXS

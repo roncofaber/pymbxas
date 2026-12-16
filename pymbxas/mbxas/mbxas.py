@@ -135,7 +135,7 @@ def xch_reference_energy(fch_calc, xch_calc, channel, basis_overlap):
 
 
 def run_MBXAS_pyscf(mol, gs_calc, fch_calc, gs_orb_idx, channel=1, xch_calc=None,
-                    xch_reference="lumo"):
+                    xch_reference="lumo", xch_energy=None):
     try:
         from pyscf.pbc.gto import Cell
     except ImportError:
@@ -200,7 +200,9 @@ def run_MBXAS_pyscf(mol, gs_calc, fch_calc, gs_orb_idx, channel=1, xch_calc=None
                 fch_calc, xch_calc, channel, basis_overlap)
         else:
             raise ValueError("xch_reference must be 'lumo' or 'density'")
-        energies += xch_calc.e_tot - gs_calc.e_tot - reference
+        if xch_energy is None:
+            xch_energy = xch_calc.e_tot
+        energies += xch_energy - gs_calc.e_tot - reference
 
     # Return results
     return energies, absorption, mb_overlap, dipole_KS, basis_overlap

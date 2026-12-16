@@ -49,7 +49,8 @@ def test_excitation_config_has_no_solver_settings_and_defaults_to_maxvol():
     config = ExcitationConfig()
     assert config.occupation is OccupationMethod.MAXVOL
     assert set(config.to_dict()) == {
-        "channel", "xch", "xch_reference", "occupation", "mom_warmup_calls"}
+        "channel", "xch", "xch_reference", "occupation", "mom_warmup_calls",
+        "spin_purification"}
 
 
 def test_configs_round_trip_as_json_and_hdf5(tmp_path):

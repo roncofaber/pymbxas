@@ -260,11 +260,16 @@ class ExcitationConfig(_ConfigTemplate):
     xch_reference: XCHReference = XCHReference.LUMO
     occupation: OccupationMethod = OccupationMethod.MAXVOL
     mom_warmup_calls: int = 2
+    spin_purification: bool = False
 
     def __post_init__(self):
         object.__setattr__(self, "channel", SpinChannel.normalize(self.channel))
         if not isinstance(self.xch, bool):
             raise ValueError("xch must be a boolean")
+        if not isinstance(self.spin_purification, bool):
+            raise ValueError("spin_purification must be a boolean")
+        if self.spin_purification and not self.xch:
+            raise ValueError("spin_purification requires xch=True")
         object.__setattr__(
             self, "xch_reference", XCHReference.normalize(self.xch_reference))
         object.__setattr__(
@@ -287,6 +292,7 @@ class ExcitationConfig(_ConfigTemplate):
             "xch_reference": self.xch_reference.value,
             "occupation": self.occupation.value,
             "mom_warmup_calls": self.mom_warmup_calls,
+            "spin_purification": self.spin_purification,
         }
 
     @classmethod
