@@ -159,7 +159,9 @@ class PySCFMBXAS:
                 "XCH alignment": (
                     excitation_config.xch_reference.value
                     if excitation_config.xch else "off"),
-                "spin purification": excitation_config.spin_purification,
+                "spin purification": (
+                    "auto" if excitation_config.spin_purification is None
+                    else excitation_config.spin_purification),
                 "occupation method": excitation_config.occupation.value,
                 "MOM warm-up calls": (
                     excitation_config.mom_warmup_calls

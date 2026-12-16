@@ -207,7 +207,7 @@ class CalculationConfig(_ConfigTemplate):
 
     charge: int = 0
     spin: int = 0
-    xc: Optional[str] = "b3lyp"
+    xc: Optional[str] = "r2scan"
     basis: str = "def2-svpd"
     method: str = "UKS"
     solvent: Optional[float] = None
@@ -259,14 +259,15 @@ class ExcitationConfig(_ConfigTemplate):
     xch_reference: XCHReference = XCHReference.LUMO
     occupation: OccupationMethod = OccupationMethod.MAXVOL
     mom_warmup_calls: int = 2
-    spin_purification: bool = False
+    spin_purification: Optional[bool] = None
 
     def __post_init__(self):
         object.__setattr__(self, "channel", SpinChannel.normalize(self.channel))
         if not isinstance(self.xch, bool):
             raise ValueError("xch must be a boolean")
-        if not isinstance(self.spin_purification, bool):
-            raise ValueError("spin_purification must be a boolean")
+        if self.spin_purification is not None and not isinstance(
+                self.spin_purification, bool):
+            raise ValueError("spin_purification must be a boolean or None")
         if self.spin_purification and not self.xch:
             raise ValueError("spin_purification requires xch=True")
         object.__setattr__(

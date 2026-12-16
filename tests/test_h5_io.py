@@ -408,7 +408,7 @@ def test_save_writes_configs_and_chkfile_shaped_root(tiny_calc, tmp_path):
         assert bool(exc.attrs["complete"]) is True
         assert set(exc) == {
             "config", "fch_scf_config", "xch_scf_config", "provenance",
-            "fch", "xch", "mbxas"}
+            "fch", "xch", "xch_triplet", "mbxas"}
         assert set(exc["mbxas"]) == {"energies", "absorption", "mb_overlap",
                                      "dipole_KS", "basis_ovlp"}
         assert h5.read_text(exc["fch"], "output").startswith("")
@@ -539,7 +539,7 @@ def test_load_restores_excitations_lazily(tiny_calc, tmp_path):
     assert exc.fch_scf == ref.fch_scf
     assert exc.xch_scf == ref.xch_scf
     assert exc.provenance == ref.provenance
-    assert set(exc.data) == {"fch", "xch"}
+    assert set(exc.data) == {"fch", "xch", "xch_triplet"}
     assert "mo_coeff" not in vars(exc.data["fch"])
     assert np.array_equal(exc.data["fch"].mo_coeff, ref.data["fch"].mo_coeff)
     assert exc.data["xch"].e_tot == ref.data["xch"].e_tot

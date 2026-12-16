@@ -214,7 +214,10 @@ class Excitation(object):
             logger, site=f"{self.symbol}:{self.ato_idx}")
         site_logger.info("Excitation")
         
-        if self.config.spin_purification and calculation.spin != 0:
+        purify = self.config.spin_purification
+        if purify is None:
+            purify = self.config.xch and calculation.spin == 0
+        elif purify and calculation.spin != 0:
             raise ValueError(
                 "spin_purification requires a closed-shell ground state (spin=0)")
 
@@ -230,7 +233,7 @@ class Excitation(object):
                 structure, gs_data, calculation, df_obj,
                 with_log_context(site_logger, stage="XCH"), runtime,
                 logging_config, checkpoint)
-            if self.config.spin_purification:
+            if purify:
                 self._run_xch(
                     structure, gs_data, calculation, df_obj,
                     with_log_context(site_logger, stage="XCH triplet"),

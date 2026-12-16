@@ -213,14 +213,14 @@ def _run_maxvol_pymbxas(tmp_path, gpu, occupation_method="maxvol"):
     assert obj.excitations[0].config.occupation.value == occupation_method
     assert obj.excitations[0].config.mom_warmup_calls == 2
     assert len(obj.excitations) == 1
-    assert set(obj.excitations[0].data) == {"fch", "xch"}
+    assert set(obj.excitations[0].data) == {"fch", "xch", "xch_triplet"}
     # Per-call details are DEBUG-level raw output; normal verbosity gets one
     # aggregate high-level record for each constrained SCF instead.
     assert "MAXVOL call" not in obj.excitations[0].output["fch"]
     assert "MAXVOL call" not in obj.excitations[0].output["xch"]
     assert "MIXED call" not in obj.excitations[0].output["fch"]
     app_log = (tmp_path / f"{occupation_method}.log").read_text()
-    assert app_log.count("Occupation tracking") == 2
+    assert app_log.count("Occupation tracking") == 3
     assert "[O:0 FCH] Converged" in app_log
     assert "[O:0 XCH] Converged" in app_log
     assert "\n\tcycles" in app_log
