@@ -94,7 +94,7 @@ def test_excite_reports_success_failure_and_skip(monkeypatch):
         ase.Atoms("OOO"), calculation=CalculationConfig(basis="sto-3g"),
         checkpoint=None)
     obj._ran_GS = True
-    default = ExcitationConfig()
+    default = ExcitationConfig(channel="beta")
     obj._excitations = [SimpleNamespace(
         ato_idx=2, channel=default.channel_index, config=default,
         fch_scf=SCFConfig(), xch_scf=SCFConfig())]

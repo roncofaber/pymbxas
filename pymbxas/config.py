@@ -13,20 +13,38 @@ from pymbxas.calculators.maxvol import (
 from pymbxas.calculators.scf import normalize_scf_recovery_settings
 
 
+_CHANNEL_ERROR = "channel must be 'alpha', 'beta', 'both', 'auto', 0, or 1"
+
+
 class SpinChannel(str, Enum):
     ALPHA = "alpha"
     BETA = "beta"
+    BOTH = "both"
+    AUTO = "auto"
 
     @property
     def index(self):
-        return 0 if self is SpinChannel.ALPHA else 1
+        if self is SpinChannel.ALPHA:
+            return 0
+        if self is SpinChannel.BETA:
+            return 1
+        raise ValueError(f"channel {self.value!r} does not name one spin")
+
+    def resolve(self, spin):
+        """Return the spin channels to excite for a molecule of this spin."""
+        if self is SpinChannel.AUTO:
+            return ((SpinChannel.BETA,) if spin == 0
+                    else (SpinChannel.ALPHA, SpinChannel.BETA))
+        if self is SpinChannel.BOTH:
+            return (SpinChannel.ALPHA, SpinChannel.BETA)
+        return (self,)
 
     @classmethod
     def normalize(cls, value):
         if isinstance(value, cls):
             return value
         if isinstance(value, bool):
-            raise ValueError("channel must be 'alpha', 'beta', 0, or 1")
+            raise ValueError(_CHANNEL_ERROR)
         if value == 0:
             return cls.ALPHA
         if value == 1:
@@ -36,7 +54,7 @@ class SpinChannel(str, Enum):
                 return cls(value.strip().lower())
             except ValueError:
                 pass
-        raise ValueError("channel must be 'alpha', 'beta', 0, or 1")
+        raise ValueError(_CHANNEL_ERROR)
 
 
 class OccupationMethod(str, Enum):
@@ -269,7 +287,7 @@ class CalculationConfig(_ConfigTemplate):
 class ExcitationConfig(_ConfigTemplate):
     """Physical definition of a core-excitation request."""
 
-    channel: SpinChannel = SpinChannel.BETA
+    channel: SpinChannel = SpinChannel.AUTO
     xch: bool = True
     xch_reference: XCHReference = XCHReference.LUMO
     occupation: OccupationMethod = OccupationMethod.MAXVOL

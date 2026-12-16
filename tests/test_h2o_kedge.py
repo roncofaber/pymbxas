@@ -189,18 +189,56 @@ def test_x2c_raises_the_oxygen_edge(tmp_path):
     assert 0.2 < first[True] - first[False] < 0.6
 
 
-def test_doublet_radical_excites_both_spin_channels(tmp_path):
+def _lda_oxygen(tmp_path, molecule, spin=0, channel="auto"):
     from pymbxas.config import ExcitationConfig
 
-    obj = PySCFMBXAS(ase.build.molecule("OH"), checkpoint=None,
+    obj = PySCFMBXAS(ase.build.molecule(molecule), checkpoint=None,
                      calculation=CalculationConfig(xc="lda", basis="def2-svpd",
-                                                   spin=1))
-    for channel in ("alpha", "beta"):
-        obj.run("O", excitation=ExcitationConfig(channel=channel),
-                runtime=RuntimeConfig(work_directory=tmp_path),
-                logging=LoggingConfig(pymbxas_verbosity=1, pyscf_verbosity=0,
-                                      pyscf_console=False))
+                                                   spin=spin))
+    obj.run("O", excitation=ExcitationConfig(channel=channel),
+            runtime=RuntimeConfig(work_directory=tmp_path),
+            logging=LoggingConfig(pymbxas_verbosity=1, pyscf_verbosity=0,
+                                  pyscf_console=False))
+    return obj
+
+
+def test_doublet_site_sums_both_spin_channels(tmp_path):
+    from pymbxas.spectras import Spectras
+
+    obj = _lda_oxygen(tmp_path, "OH", spin=1)
     assert sorted(exc.channel for exc in obj.excitations) == [0, 1]
+    erange = [520, 560]
+    E, I = obj.get_mbxas_spectra("O", erange=erange)
+    members = obj.to_spectra()
+    manual = sum(sp.get_mbxas_spectra(erange=erange)[1] for sp in members)
+    assert np.allclose(I, manual, atol=1e-12)
+    assert np.allclose(Spectras(members.spectras).get_mbxas_spectra(
+        erange=erange)[1], I, atol=1e-12)
+    with pytest.raises(ValueError, match="needs both spin channels"):
+        Spectras([members[0]]).get_mbxas_spectra(erange=erange)
+
+    closed = _lda_oxygen(tmp_path, "H2O")
+    I_closed = closed.get_mbxas_spectra("O", erange=erange)[1]
+    mixed = Spectras([closed.to_spectra()] + members.spectras)
+    assert np.allclose(mixed.get_mbxas_spectra(
+        erange=erange, average=False)[1], I + I_closed, atol=1e-12)
+    assert np.allclose(mixed.get_mbxas_spectra(erange=erange)[1],
+                       (I + I_closed) / 2, atol=1e-12)
+    path = tmp_path / "mixed.h5"
+    mixed.save(path)
+    assert np.allclose(Spectras.load(path).get_mbxas_spectra(
+        erange=erange)[1], (I + I_closed) / 2, atol=1e-12)
+
+
+def test_closed_shell_site_covers_both_core_electrons(tmp_path):
+    obj = _lda_oxygen(tmp_path, "H2O", channel="both")
+    energies = obj.excitations[0].mbxas["energies"] * units.Ha
+    E, I = obj.get_mbxas_spectra(
+        "O", erange=[energies.min() - 10, energies.max() + 10],
+        npoints=40001, tol=0)
+    sticks = sum((sp.amp2int() * sp._spectator_reference_weight()).sum()
+                 for sp in obj.to_spectra())
+    assert np.trapezoid(I, E) == pytest.approx(sticks, rel=1e-3)
 
 
 def test_default_spin_purification_shifts_by_mixed_minus_triplet(tmp_path):
