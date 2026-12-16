@@ -44,6 +44,8 @@ def _collection():
     for scale, probability_range in ((1.0, (-1.0, 1.0)),
                                      (3.0, (-2.0, 2.0))):
         site = Spectra.__new__(Spectra)
+        site._gs_energy, site._exc_idx, site._channel = -scale, 0, 1
+        site.calc_settings = {"spin": 0}
         data = _site_decomposition(scale, probability_range)
         site.get_mbxas_decomposition = lambda data=data, **kwargs: data
         sites.append(site)

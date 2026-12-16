@@ -4,6 +4,10 @@ Entries describe what changed for someone using the package. Conventions in `AGE
 
 ## [Unreleased]
 
+### Upgrade notes
+- Halve closed-shell intensities when comparing with spectra from 0.8.1 or earlier.
+- Excite open-shell sites in both spin channels (`channel="auto"`) before combining their spectra.
+
 ### Added
 - `CalculationConfig.x2c` adds scalar relativity with spin-free X2C
 - `CalculationConfig.basis` accepts a mapping of element to basis name
@@ -11,6 +15,9 @@ Entries describe what changed for someone using the package. Conventions in `AGE
 - `basis-set-exchange` is a dependency
 
 ### Changed
+- Spectra cover both 1s electrons of an atom: closed-shell intensities double and $df/dE$ is 2 times the spectrum
+- `ExcitationConfig.channel` defaults to `"auto"`, which excites beta in closed-shell and both channels in open-shell molecules; `"both"` excites both
+- `get_mbxas_spectra` and `Spectras` sum the alpha and beta excitations of an open-shell site and average the channels of a closed-shell site
 - The default functional is r2SCAN instead of B3LYP
 - Spin purification is on by default for closed-shell XCH calculations; `ExcitationConfig.spin_purification` defaults to `None` (automatic)
 

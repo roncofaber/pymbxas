@@ -38,7 +38,7 @@ from pymbxas.utils.orbitals import localize_core_orbitals
 # from pymbxas.mbxas.broaden import get_mbxas_spectra
 from pymbxas.io.cleanup import remove_tmp_files
 from pymbxas.io.write import write_data_to_fchk
-from pymbxas.spectra import Spectra
+from pymbxas.spectra import Spectra, site_weights
 from pymbxas.spectras import Spectras
 
 #%%
@@ -157,6 +157,7 @@ class PySCFMBXAS:
                 "basis": self.calculation.basis,
                 "density fitting": self.calculation.density_fit,
                 "X2C": self.calculation.x2c,
+                "spin channel": excitation_config.channel.value,
                 "XCH alignment": (
                     excitation_config.xch_reference.value
                     if excitation_config.xch else "off"),
@@ -202,22 +203,29 @@ class PySCFMBXAS:
         # convert into atom indexes
         to_excite = atoms_to_indexes(self.structure, sites)
         
-        # iterate over the indexes 
+        channels = excitation_config.channel.resolve(self.calculation.spin)
+        configs = [excitation_config.copy(channel=channel).snapshot()
+                   for channel in channels]
         outcomes = []
         for ato_idx in to_excite:
-            outcomes.append(self._single_excite(
-                ato_idx, excitation_config, fch_scf, xch_scf))
+            for config in configs:
+                outcomes.append(self._single_excite(
+                    ato_idx, config, fch_scf, xch_scf,
+                    label_channel=len(configs) > 1))
         
         self._last_excitation_outcomes = tuple(outcomes)
         self._log_excitation_summary(self._last_excitation_outcomes)
         return self._last_excitation_outcomes
 
     # perform a single excitation
-    def _single_excite(self, ato_idx, config, fch_scf, xch_scf):
+    def _single_excite(self, ato_idx, config, fch_scf, xch_scf,
+                       label_channel=False):
 
         symbol = self.structure.get_chemical_symbols()[ato_idx]
-        site_logger = with_log_context(
-            self.logger, site=f"{symbol}:{ato_idx}")
+        site = f"{symbol}:{ato_idx}"
+        if label_channel:
+            site += f":{config.channel.value}"
+        site_logger = with_log_context(self.logger, site=site)
         identity = (ato_idx, config.channel_index, config, fch_scf, xch_scf)
         if any((exc.ato_idx, exc.channel, exc.config,
                 exc.fch_scf, exc.xch_scf) == identity
@@ -406,14 +414,19 @@ class PySCFMBXAS:
         matched = [i for i, exc in enumerate(self.excitations) if exc.ato_idx in ato_idxs]
         if not matched:
             raise ValueError(f"No excitations found for atom index/label {ato_idx!r}")
-        matched_sites = [self.excitations[i].ato_idx for i in matched]
-        if len(matched_sites) != len(set(matched_sites)):
-            raise ValueError(
-                "Multiple excitation configurations exist for at least one "
-                "requested site; select an explicit result with "
-                "to_spectra(index=...)")
+        for site in set(self.excitations[i].ato_idx for i in matched):
+            first, *others = [
+                exc for exc in self.excitations if exc.ato_idx == site]
+            if any(exc.config.copy(channel=first.config.channel) != first.config
+                   or exc.fch_scf != first.fch_scf
+                   or exc.xch_scf != first.xch_scf for exc in others):
+                raise ValueError(
+                    "Multiple excitation configurations exist for at least "
+                    "one requested site; select an explicit result with "
+                    "to_spectra(index=...)")
 
         spectras = [self.to_spectra(index=i) for i in matched]
+        weights, _ = site_weights(spectras)
 
         if erange is None:
             all_energies = np.concatenate([sp.energies for sp in spectras])
@@ -421,7 +434,7 @@ class PySCFMBXAS:
 
         energy = None
         intensity_sum = None
-        for sp in spectras:
+        for sp, weight in zip(spectras, weights):
             energy, intensity = sp.get_mbxas_spectra(axis=axis, sigma=sigma,
                                                       npoints=npoints, tol=tol,
                                                       erange=erange,
@@ -430,6 +443,7 @@ class PySCFMBXAS:
                                                       max_total_order=max_total_order,
                                                       max_configurations=max_configurations,
                                                       photon_energy_weighting=photon_energy_weighting)
+            intensity = weight * intensity
             intensity_sum = intensity if intensity_sum is None else intensity_sum + intensity
 
         return energy, intensity_sum

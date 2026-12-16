@@ -18,7 +18,7 @@ energy, intensity = spectra.get_mbxas_spectra(sigma=0.5, erange=(525, 560))
 | `photon_energy_weighting` | `True` (default) returns `omega * |M|^2`; `False` returns `|M|^2` |
 | `tol` | convergence threshold of the adaptive f2/f3 searches |
 
-`PySCFMBXAS.get_mbxas_spectra(site, ...)` takes the same arguments and sums the spectra of every excitation at the selected atoms on a shared grid. `Spectras.get_mbxas_spectra(...)` averages over its members by default; pass `average=False` to sum.
+`PySCFMBXAS.get_mbxas_spectra(site, ...)` takes the same arguments and sums the selected atoms on a shared grid. The excitations of one atom form one site spectrum covering both 1s electrons ([method](method.md#intensity-and-broadening)): the channels of a closed-shell site are averaged, and an open-shell site is the sum of its alpha and beta excitations, which must both be present. A single `Spectra` of an open-shell excitation holds one channel only. `Spectras.get_mbxas_spectra(...)` combines its members into sites the same way and averages over sites by default; pass `average=False` to sum.
 
 Higher orders cost more: f2 grows with the number of occupied and virtual orbitals, and f3 much faster. Restrict `erange` to the region of interest, which also limits which configurations are searched.
 
@@ -121,6 +121,8 @@ Other functionals and UHF on the same set, with the wall time for all 13 sites o
 - aug-pcX-1 reproduces aug-cc-pCVTZ with about half the basis functions. `core_valence_basis(structure)` builds this choice.
 - X2C raises the edges by 0.09-0.11 eV (C), 0.19-0.21 eV (N), 0.34-0.39 eV (O) and 0.58-0.64 eV (F), and adds no measurable cost.
 - In H2O and NH3 the lowest transition is weaker than the next one, so the peak assignment there is less certain.
+
+The same setup with r2SCAN, both spin channels and no spin purification was applied to the open-shell NO (N and O edges, doublet) and O2 (O edge, triplet), against gas-phase spectra from A. P. Hitchcock's Gas Phase Core Excitation Database (McMaster University). The first peak of the summed alpha and beta spectra lies 1.2 eV (NO, N), 1.1 eV (NO, O) and 0.3 eV (O2) below experiment with `xch_reference="lumo"`, comparable to closed-shell CO and N2 without purification (1.0-1.2 eV below). `"density"` lowers transitions into π* by 0.5-0.7 eV in open- and closed-shell molecules alike. The two references differ by 1.5 eV for the O2 alpha-hole spectrum, whose lowest empty alpha orbital is σ*.
 
 ## Spectral shape
 

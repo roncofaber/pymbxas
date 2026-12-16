@@ -32,6 +32,38 @@ _GAUSSIAN_SUPPORT = 6.0
 _MAX_JOINT_ELEMENTS = 500_000
 
 
+def site_weights(spectras):
+    """Return per-member weights that combine spin channels into sites.
+
+    Every site spectrum covers both 1s electrons of the atom. A closed-shell
+    member already carries both (each channel is weighted by 2), so several
+    channels of one closed-shell site are averaged. An open-shell site is the
+    sum of its alpha and beta members, and both must be present. Also returns
+    the number of sites.
+    """
+    sites = {}
+    for cc, spectra in enumerate(spectras):
+        key = (float(spectra._gs_energy), spectra._exc_idx)
+        sites.setdefault(key, []).append(cc)
+
+    weights = np.zeros(len(spectras))
+    for members in sites.values():
+        channels = [spectras[cc]._channel for cc in members]
+        if len(set(channels)) != len(channels):
+            raise ValueError(
+                "A site has several excitations in the same spin channel; "
+                "combine them explicitly")
+        if spectras[members[0]].is_closed_shell:
+            weights[members] = 1.0 / len(members)
+        elif sorted(channels) == [0, 1]:
+            weights[members] = 1.0
+        else:
+            raise ValueError(
+                "An open-shell site needs both spin channels; excite it "
+                "with channel='auto' or 'both'")
+    return weights, len(sites)
+
+
 def _combine_spin_stick_block(xas_energy, oscillator, spectator_shift,
                               spectator_probability,
                               photon_energy_weighting=True):
@@ -122,6 +154,15 @@ class Spectra():
     @property
     def amplitude(self):
         return self._amplitude
+
+    @property
+    def is_closed_shell(self):
+        return int(self.calc_settings.get("spin", 0)) == 0
+
+    @property
+    def _spin_weight(self):
+        # In a closed shell the other 1s electron gives the same spectrum.
+        return 2.0 if self.is_closed_shell else 1.0
     
     @property
     def gs_energy(self):
@@ -346,7 +387,8 @@ class Spectra():
 
         ``photon_energy_weighting=True`` returns the absorption cross section
         ``omega * |M|^2``; ``False`` returns ``|M|^2``, the convention of
-        ``mbxas-qe``.
+        ``mbxas-qe``. A closed-shell result counts both 1s electrons (twice
+        the excited channel); an open-shell result is this channel only.
         """
 
         if (not isinstance(f_order, (int, np.integer))
@@ -409,7 +451,7 @@ class Spectra():
         if spectator_auto:
             spectra *= self._spectator_reference_weight()
 
-        return erange, spectra
+        return erange, self._spin_weight * spectra
 
     def _spectator_reference_weight(self):
         """Return |det(A)|^2 for the non-excited spin channel."""
@@ -580,6 +622,10 @@ class Spectra():
                                 energy_grid, Ha * joint_energy[down],
                                 joint_intensity[down], sigma)
 
+        if spectrum is not None:
+            spectrum *= self._spin_weight
+        if shakedown_spectrum is not None:
+            shakedown_spectrum *= self._spin_weight
         if return_components:
             return energy_grid, spectrum, shakedown_spectrum
         if shakedown_only:

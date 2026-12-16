@@ -567,7 +567,7 @@ def test_same_site_with_different_config_is_retained(tiny_calc, tmp_path,
     path = tiny_calc.save(tmp_path / "variants.h5")
     back = PySCFMBXAS.load(path)
     original = back.excitations[0]
-    variant = ExcitationConfig(channel="alpha")
+    variant = ExcitationConfig(channel="beta", xch_reference="density")
     back._checkpoint = None
     monkeypatch.setattr(Excitation, "run", lambda self, *args: self)
     outcomes = back.excite(0, excitation=variant)

@@ -10,6 +10,7 @@ import numpy as np
 import copy
 
 from pymbxas import Spectra
+from pymbxas.spectra import site_weights
 from pymbxas.io import h5
 
 #%%
@@ -181,12 +182,13 @@ class Spectras():
                                             max_configurations=max_configurations,
                                             photon_energy_weighting=photon_energy_weighting)
         
+        spectras = (self.spectras if label is None
+                    else self.__get_atomic_label(label))
+        weights, n_sites = site_weights(spectras)
         if average:
-            I_list = np.mean(I_list, axis=0)
-        else:
-            I_list = np.sum(I_list, axis=0)
-        
-        return E, I_list
+            weights = weights / n_sites
+
+        return E, weights @ I_list
 
     def get_mbxas_decomposition(
             self, f_order=2, sigma=0.5, npoints=3001, erange=None, tol=0.01,
@@ -223,9 +225,12 @@ class Spectras():
             raise ValueError("Site decompositions do not share an energy grid")
 
         scale = 1.0 / len(site_data) if average else 1.0
+        weights, n_sites = site_weights(spectras)
+        if average:
+            weights = weights / n_sites
 
         def combine_arrays(values):
-            return scale * np.sum(values, axis=0)
+            return np.tensordot(weights, np.asarray(values), axes=1)
 
         orders = sorted(site_data[0]["contributions"])
         contributions = {
@@ -270,12 +275,12 @@ class Spectras():
                              for data in site_data]
         probability_energy = np.linspace(
             min(probability_starts), max(probability_stops), npoints)
-        probability = combine_arrays([
+        probability = scale * np.sum([
             np.interp(
                 probability_energy, data["probability"][0],
                 data["probability"][1], left=0.0, right=0.0)
             for data in site_data
-        ])
+        ], axis=0)
         probability_orders = site_data[0]["probability"][2]
         if any(data["probability"][2] != probability_orders
                for data in site_data[1:]):
@@ -316,7 +321,7 @@ class Spectras():
                 probability_energy, probability, probability_orders),
             "overlap": overlap,
             "shakedown_fraction": shakedown_fraction,
-            "site_count": len(site_data),
+            "site_count": n_sites,
             "aggregation": "mean" if average else "sum",
         }
 
