@@ -97,7 +97,25 @@ Other functionals and UHF on the same set, with the wall time for all 13 sites o
 - UKS is preferable to UHF: UHF errors spread over more than 2 eV (SD 0.55-0.73 eV), and the carbon-edge FCH of CO and HCN did not converge.
 - Spin purification raises each site by 0.17-0.73 eV with SCAN (0.13-0.61 eV with PBE). The shift is largest for the carbon edges of CO and CO2 (about 0.7 eV) and about 0.2 eV for most oxygen edges. It reduces both the mean error and the spread for every functional, but not for UHF.
 - `xch_reference="density"` lowers every transition by a further 0.4-0.8 eV and leaves the spread unchanged, so it does not improve relative positions between molecules either.
-- Scalar relativistic effects, which are not included, would raise the values by about 0.1 eV (C) to 0.6 eV (F). Spin-pure ROKS with SCAN and the same basis reaches a root-mean-square error of about 0.3 eV on a larger set that includes these molecules (same reference).
+- Scalar relativity, off in these runs, raises the values by about 0.1 eV (C) to 0.6 eV (F). Spin-pure ROKS with SCAN and the same basis reaches a root-mean-square error of about 0.3 eV on a larger set that includes these molecules (same reference).
+
+**Basis set and relativity.** The same 13 sites with r2SCAN, spin purification and the default grid, varying the basis on C, N, O and F (H in parentheses):
+
+| Basis | Mean error (eV) | SD (eV) |
+|---|---|---|
+| def2-SVPD (the default) | +1.81 | 0.30 |
+| def2-TZVPD | +0.04 | 0.23 |
+| aug-cc-pCVDZ (aug-cc-pVDZ) | +0.79 | 0.21 |
+| pcX-1 (pcseg-1) | -0.38 | 0.32 |
+| aug-pcX-1 (aug-pcseg-1) | -0.43 | 0.22 |
+| aug-pcX-2 (aug-pcseg-2) | -0.53 | 0.24 |
+| aug-cc-pCVTZ (aug-cc-pVTZ) | -0.43 | 0.22 |
+| aug-pcX-1 (aug-pcseg-1), `x2c=True` | -0.18 | 0.20 |
+| aug-cc-pCVTZ (aug-cc-pVTZ), `x2c=True` | -0.20 | 0.19 |
+
+- Bases without extra core functions underestimate core-hole relaxation and place edges too high: by 1.8 eV for def2-SVPD. The near-zero mean error of def2-TZVPD is likely a cancellation of errors and should not be relied on for other systems.
+- aug-pcX-1 reproduces aug-cc-pCVTZ with about half the basis functions. Both are in the Basis Set Exchange.
+- X2C raises the edges by 0.09-0.11 eV (C), 0.19-0.21 eV (N), 0.34-0.39 eV (O) and 0.58-0.64 eV (F), and adds no measurable cost.
 - In H2O and NH3 the lowest transition is weaker than the next one, so the peak assignment there is less certain.
 
 ## Performance

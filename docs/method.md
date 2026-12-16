@@ -8,7 +8,7 @@ In a one-electron picture, absorption promotes a core electron into an empty orb
 
 ## The self-consistent states
 
-Every calculation is unrestricted (UKS or UHF) and all-electron. The default functional is r2SCAN [13], the most accurate of those benchmarked against experiment ([spectra.md](spectra.md#benchmark-against-experiment)). The excited spin channel is beta by default (`channel=1`); alpha is also supported. Two-electron integrals use density fitting with PySCF's default auxiliary basis (`CalculationConfig(density_fit=True)`, the default); `density_fit=False` uses exact four-index integrals.
+Every calculation is unrestricted (UKS or UHF) and all-electron. The default functional is r2SCAN [13], the most accurate of those benchmarked against experiment ([spectra.md](spectra.md#benchmark-against-experiment)). The excited spin channel is beta by default (`channel=1`); alpha is also supported. Two-electron integrals use density fitting with PySCF's default auxiliary basis (`CalculationConfig(density_fit=True)`, the default); `density_fit=False` uses exact four-index integrals. `CalculationConfig(x2c=True)` adds scalar relativity to all three states through spin-free exact two-component (X2C) one-electron integrals; it is off by default.
 
 | State | Charge | Spin | Occupation | Used for |
 |---|---|---|---|---|
@@ -78,7 +78,7 @@ with $E_f$ in Hartree. `photon_energy_weighting=False` omits the factor $E_f$. A
 - **Molecules only.** The position operator is not periodic, so periodic structures raise an error.
 - **Basis-limited final states.** The empty orbitals depend on the Gaussian basis. Diffuse functions matter near the edge, and states well above the ionization threshold are a discrete stand-in for the continuum.
 - **Spin contamination.** The FCH and XCH states are single unrestricted determinants, so a singlet core excitation is mixed with its triplet partner. Spin purification, on by default for closed-shell molecules, corrects the XCH energy; set `spin_purification=False` to use the mixed state.
-- **No relativistic correction.** Scalar relativistic effects bind 1s electrons more tightly and raise K-edge energies by about 0.1 eV (C) to 0.6 eV (F) [11].
+- **Scalar relativity is off by default.** It binds 1s electrons more tightly and raises K-edge energies by about 0.1 eV (C) to 0.6 eV (F) [11]; `x2c=True` includes it. The dipole operator is not picture-change corrected, which is negligible for light-element K-edges.
 - **Rigid alignment.** XCH fixes the lowest transition; higher transitions inherit the functional's FCH orbital-energy errors.
 - **Reference determinant.** The reference $A$ is built from the converged FCH occupations as they are. No reference reselection is done after SCF; for a molecule at a single k-point, the corresponding energy correction in [10] vanishes.
 - **Truncated many-body expansion.** See [many-body.md](many-body.md).
