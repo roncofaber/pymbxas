@@ -279,9 +279,12 @@ class Excitation(object):
         # Assign initial occupation pattern --> kick orbital N
         occupation[self.channel][self.orb_idx] = 0
         
-        # assign magmom
+        # A beta hole leaves a net alpha moment on the atom and vice versa.
+        # PySCF rejects a nonzero total moment when spin is 0, which happens
+        # for an alpha hole in a doublet.
         magmom = len(structure)*[0]
-        magmom[self.ato_idx] = 1-2*self.channel
+        if spin != 0:
+            magmom[self.ato_idx] = 2*self.channel - 1
 
         # change charge
         fch_mol = ase_to_mole(structure, charge=charge, spin=spin, basis=basis,
