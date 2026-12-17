@@ -4,11 +4,19 @@ Entries describe what changed for someone using the package. Conventions in `AGE
 
 ## [Unreleased]
 
+### Upgrade notes
+- Install the `align` extra and replace the sea_urchin `alignment` dictionary with the `invert` and `labels` arguments.
+
 ### Added
 - `relax()` relaxes a structure in the ground state through `pyscf.geomopt`
+- `pymbxas.explorer.clustering` clusters samples with HDBSCAN, optionally on a UMAP embedding
+
+### Changed
+- Structural alignment of `Spectra` and `Spectras` uses congrust instead of sea_urchin
 
 ### Removed
 - `pymbxas.md` and `pymbxas.tools`; use `relax()` for relaxation and `pyscf.md` for molecular dynamics
+- `Spectra.align_to_reference`; use `align_to`
 
 ## [0.8.2] - 2026-12-16
 

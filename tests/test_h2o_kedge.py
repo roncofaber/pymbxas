@@ -214,6 +214,52 @@ def _lda_oxygen(tmp_path, molecule, spin=0, channel="auto"):
     return obj
 
 
+@pytest.mark.parametrize("molecule, element, perm, labels", [
+    ("H2O", "O", [0, 2, 1], None),
+    ("NH3", "N", [0, 1, 2, 3], ["N", "H1", "H2", "H3"]),
+])
+def test_alignment_moves_orbitals_with_the_structure(tmp_path, molecule,
+                                                     element, perm, labels):
+    pytest.importorskip("congrust")
+    from scipy.spatial.transform import Rotation
+    from pymbxas.build.align import get_alignments
+
+    def lda(structure, folder):
+        obj = PySCFMBXAS(structure, checkpoint=None, calculation=CalculationConfig(
+            xc="lda", basis="def2-svpd"))
+        obj.run(element, runtime=RuntimeConfig(work_directory=tmp_path / folder),
+                logging=LoggingConfig(pymbxas_verbosity=1, pyscf_verbosity=0,
+                                      pyscf_console=False))
+        return obj.to_spectra()
+
+    reference = lda(ase.build.molecule(molecule), "ref")
+    moved = ase.build.molecule(molecule)[perm]
+    moved.positions = -moved.positions @ Rotation.from_euler(
+        "zyx", [40, 25, 70], degrees=True).as_matrix().T + [1.0, -2.0, 0.5]
+    spectra = lda(moved, "moved")
+    if labels is not None:
+        assert get_alignments([moved], reference.structure, labels=labels)[3][0] == -1
+    spectra.align_to(reference.structure, labels=labels)
+
+    assert np.allclose(spectra.structure.positions,
+                       reference.structure.positions, atol=1e-6)
+    assert spectra._exc_idx == reference._exc_idx
+
+    def density(sp):
+        ch = sp._channel
+        occ = sp._mo_occ[ch] > 0
+        return sp._mo_coeff[ch][:, occ] @ sp._mo_coeff[ch][:, occ].T
+
+    assert np.allclose(density(spectra), density(reference), atol=1e-5)
+    assert np.allclose(spectra.energies, reference.energies, atol=1e-5)
+    groups = np.round(reference.energies, 3)
+    for energy in np.unique(groups):
+        sel = groups == energy
+        assert np.allclose(spectra.amplitude[:, sel] @ spectra.amplitude[:, sel].T,
+                           reference.amplitude[:, sel] @ reference.amplitude[:, sel].T,
+                           atol=1e-6)
+
+
 def test_doublet_site_sums_both_spin_channels(tmp_path):
     from pymbxas.spectras import Spectras
 
