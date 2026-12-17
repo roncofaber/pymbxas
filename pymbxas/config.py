@@ -237,7 +237,7 @@ class CalculationConfig(_ConfigTemplate):
 
     charge: int = 0
     spin: int = 0
-    xc: Optional[str] = "r2scan"
+    xc: Optional[str] = "b3lyp"
     basis: str = "def2-svpd"
     method: str = "UKS"
     solvent: Optional[float] = None
