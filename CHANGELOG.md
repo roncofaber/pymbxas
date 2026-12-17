@@ -13,6 +13,7 @@ Entries describe what changed for someone using the package. Conventions in `AGE
 - `CalculationConfig.basis` accepts a mapping of element to basis name
 - `core_valence_basis()` returns aug-pcX-n with aug-pcseg-n for elements pcX does not define
 - `basis-set-exchange` is a dependency
+- `ExcitationConfig.delta_scf_states` recomputes bright bound final states by ΔSCF (experimental, off by default)
 
 ### Changed
 - Spectra cover both 1s electrons of an atom: closed-shell intensities double and $df/dE$ is 2 times the spectrum
