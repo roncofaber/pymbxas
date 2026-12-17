@@ -293,6 +293,7 @@ class ExcitationConfig(_ConfigTemplate):
     occupation: OccupationMethod = OccupationMethod.MAXVOL
     mom_warmup_calls: int = 2
     spin_purification: Optional[bool] = None
+    delta_scf_states: int = 0
 
     def __post_init__(self):
         object.__setattr__(self, "channel", SpinChannel.normalize(self.channel))
@@ -303,6 +304,12 @@ class ExcitationConfig(_ConfigTemplate):
             raise ValueError("spin_purification must be a boolean or None")
         if self.spin_purification and not self.xch:
             raise ValueError("spin_purification requires xch=True")
+        if (not isinstance(self.delta_scf_states, int)
+                or isinstance(self.delta_scf_states, bool)
+                or self.delta_scf_states < 0):
+            raise ValueError("delta_scf_states must be a non-negative integer")
+        if self.delta_scf_states and not self.xch:
+            raise ValueError("delta_scf_states requires xch=True")
         object.__setattr__(
             self, "xch_reference", XCHReference.normalize(self.xch_reference))
         object.__setattr__(
@@ -326,6 +333,7 @@ class ExcitationConfig(_ConfigTemplate):
             "occupation": self.occupation.value,
             "mom_warmup_calls": self.mom_warmup_calls,
             "spin_purification": self.spin_purification,
+            "delta_scf_states": self.delta_scf_states,
         }
 
     @classmethod

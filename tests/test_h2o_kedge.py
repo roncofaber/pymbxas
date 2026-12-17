@@ -241,6 +241,48 @@ def test_closed_shell_site_covers_both_core_electrons(tmp_path):
     assert np.trapezoid(I, E) == pytest.approx(sticks, rel=1e-3)
 
 
+def test_delta_scf_lowers_bound_states_and_falls_back(tmp_path, monkeypatch):
+    from pymbxas.calculators.excitation import Excitation
+    from pymbxas.config import ExcitationConfig
+
+    def run(**kwargs):
+        obj = PySCFMBXAS(ase.build.molecule("H2O"), checkpoint=None,
+                         calculation=CalculationConfig(xc="lda",
+                                                       basis="def2-svpd"))
+        obj.run("O", excitation=ExcitationConfig(delta_scf_states=2),
+                runtime=RuntimeConfig(work_directory=tmp_path),
+                logging=LoggingConfig(pymbxas_verbosity=1, pyscf_verbosity=0,
+                                      pyscf_console=False))
+        assert len(obj.excitations) == 1
+        return obj
+
+    obj = run()
+    m = obj.excitations[0].mbxas
+    E, rigid, status = m["energies"], m["energies_rigid"], m["delta_scf_status"]
+    first = np.argmin(rigid)
+    states = (status == 1) & (rigid > rigid[first] + 1e-6)
+    assert states.any()
+    assert E[first] == rigid[first]
+    assert np.all(E[states] < rigid[states])
+    assert np.array_equal(E[status == 0], rigid[status == 0])
+    path = obj.save(tmp_path / "dscf.h5")
+    back = PySCFMBXAS.load(path).to_spectra()
+    assert np.array_equal(back._energies, E)
+    assert np.array_equal(back._energies_rigid, rigid)
+
+    original = Excitation._run_xch
+
+    def failing(self, *args, label=None, **kwargs):
+        if label is not None and label.startswith("dSCF"):
+            raise RuntimeError("forced")
+        return original(self, *args, label=label, **kwargs)
+
+    monkeypatch.setattr(Excitation, "_run_xch", failing)
+    m = run().excitations[0].mbxas
+    assert np.any(m["delta_scf_status"] == -1)
+    assert np.array_equal(m["energies"], m["energies_rigid"])
+
+
 def test_default_spin_purification_shifts_by_mixed_minus_triplet(tmp_path):
     from pymbxas.config import ExcitationConfig
     from pymbxas.mbxas.mbxas import run_MBXAS_pyscf

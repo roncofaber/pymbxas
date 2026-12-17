@@ -124,6 +124,7 @@ class Spectra():
         # store XAS data
         self._gs_energy = pyscf_obj.gs_data.e_tot
         self._energies  = mbxas["energies"]
+        self._energies_rigid = mbxas.get("energies_rigid", self._energies)
         self._amplitude = mbxas["absorption"]
 
         # store MO data for both spin channels from the FCH wavefunction.
@@ -190,6 +191,9 @@ class Spectra():
 
         xas = group.create_group("xas")
         h5.write_array(xas, "energies", np.asarray(self._energies))
+        rigid = getattr(self, "_energies_rigid", self._energies)
+        if rigid is not self._energies:
+            h5.write_array(xas, "energies_rigid", np.asarray(rigid))
         h5.write_array(xas, "amplitude", np.asarray(self._amplitude))
         h5.write_array(xas, "el_labels", np.asarray(self._el_labels))
 
@@ -212,6 +216,8 @@ class Spectra():
 
         xas = group["xas"]
         self._energies  = xas["energies"][()]
+        self._energies_rigid = (xas["energies_rigid"][()]
+                                if "energies_rigid" in xas else self._energies)
         self._amplitude = xas["amplitude"][()]
         self._el_labels = xas["el_labels"][()]
 
@@ -536,13 +542,17 @@ class Spectra():
             self._mb_overlap[ch], occ_fch, occ_gs, virt_fch)
         eps_occ = self._fch_mo_energy[ch][occ_fch]
         eps_unocc = self._fch_mo_energy[ch][virt_fch]
+        # Satellites combine a main-line energy with orbital-energy
+        # differences, so they use the energies before any Delta-SCF
+        # correction; only the main lines carry it.
         xas = mbxas_sticks_by_order(
-            self._energies, self._amplitude, K, eps_occ, eps_unocc,
+            getattr(self, "_energies_rigid", self._energies), self._amplitude, K, eps_occ, eps_unocc,
             excited_order, shakedown_only=False,
             max_configurations=max_configurations, screen_tol=tol,
             pair_energy_max=pair_energy_max,
             final_energy_range=final_energy_range,
             determinant=det_A, log=screening_log)
+        xas[0] = (np.array(self._energies), *xas[0][1:])
 
         if spectator_order is None:
             spectator = {0: (np.array([0.0]), np.array([1.0]),

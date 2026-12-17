@@ -23,7 +23,8 @@ from pymbxas.io.config import (
 from pymbxas.build.structure import ase_to_mole
 from pymbxas.build.input_pyscf import make_pyscf_calculator
 from pymbxas.utils.orbitals import core_orbital_index
-from pymbxas.mbxas.mbxas import core_hole_index, run_MBXAS_pyscf
+from pymbxas.mbxas.mbxas import (
+    core_hole_index, occ_unocc_indices, run_MBXAS_pyscf)
 
 # pyscf stuff
 from pymbxas.calculators.maxvol import apply_occupation_method
@@ -38,6 +39,8 @@ CORE_HOLE_OVERLAP_TOL = 0.8
 XCH_ORBITAL_OVERLAP_TOL = 0.8
 FCH_SUBSPACE_SINGULAR_TOL = 0.8
 FCH_SPIN_CONTAMINATION_TOL = 0.1
+DEGENERATE_ORBITAL_TOL = 1e-4
+DELTA_SCF_MIN_INTENSITY = 0.005
 
 
 def _as_numpy(array):
@@ -101,6 +104,22 @@ def _xch_target_index(data, core_hole_idx, channel):
         raise RuntimeError("Cannot build XCH state: no virtual orbital remains after the core hole")
     energies = _as_numpy(data.mo_energy[channel])
     return int(virtual[np.argmin(energies[virtual])])
+
+
+def _triplet_partner(data, channel, targets):
+    """Return the other-channel FCH virtual that best spans the targets."""
+    other = 1 - channel
+    S = data.mol.intor("int1e_ovlp")
+    occupation = _as_numpy(data.mo_occ[other])
+    virtual = np.flatnonzero(occupation == 0)
+    overlap = (_as_numpy(data.mo_coeff[other])[:, virtual].T @ S
+               @ _as_numpy(data.mo_coeff[channel])[:, targets])
+    weight = np.sum(overlap**2, axis=1)
+    best = int(np.argmax(weight))
+    if weight[best] < XCH_ORBITAL_OVERLAP_TOL**2:
+        raise RuntimeError(
+            "no triplet partner orbital (best weight {:.3f})".format(weight[best]))
+    return int(virtual[best])
 
 
 # FCH and XCH energies are reproducible only to about 1e-5 Ha for meta-GGAs on
@@ -245,6 +264,12 @@ class Excitation(object):
         # run MBXAS
         self._run_mbxas(
             gs_data, with_log_context(site_logger, stage="MBXAS"))
+
+        if self.config.delta_scf_states:
+            self._run_delta_scf(
+                structure, gs_data, calculation, df_obj,
+                with_log_context(site_logger, stage="dSCF"), runtime,
+                logging_config, checkpoint, purify)
         
         site_logger.info("Excitation succeeded")
         return
@@ -414,11 +439,14 @@ class Excitation(object):
 
     # run the XCH calculation
     def _run_xch(self, structure, gs_data, calculation, df_obj, logger,
-                 runtime, logging_config, checkpoint, triplet=False):
+                 runtime, logging_config, checkpoint, triplet=False,
+                 target_idx=None, label=None, record=True):
         """Run the XCH state, or with triplet=True its M_S = +-1 partner.
 
         The triplet keeps the FCH core hole and adds the electron to the
-        lowest empty orbital of the other spin channel.
+        lowest empty orbital of the other spin channel. target_idx places the
+        electron in another FCH orbital; record=False keeps the result out
+        of self.data. Returns the total energy.
         """
         
         start_time = time.time()
@@ -433,7 +461,10 @@ class Excitation(object):
         calc_type = calculation.method
         scf_config = self.xch_scf
         stage = "xch_triplet" if triplet else "xch"
-        label = "XCH triplet" if triplet else "XCH"
+        if label is None:
+            label = "XCH triplet" if triplet else "XCH"
+        else:
+            stage = label.lower().replace(" ", "_")
         electron_channel = 1 - self.channel if triplet else self.channel
         if triplet:
             spin += 4 * self.channel - 2
@@ -460,8 +491,9 @@ class Excitation(object):
         S = data.mol.intor("int1e_ovlp")
         hole_idx = _fch_core_hole_index(
             data, gs_data, self.channel, self.orb_idx, S)
-        target_idx = _xch_target_index(
-            data, -1 if triplet else hole_idx, electron_channel)
+        if target_idx is None:
+            target_idx = _xch_target_index(
+                data, -1 if triplet else hole_idx, electron_channel)
         if _as_numpy(occupation[electron_channel])[target_idx] != 0:
             raise RuntimeError(
                 f"Selected XCH target orbital {target_idx} is already occupied")
@@ -506,8 +538,8 @@ class Excitation(object):
                                          calc_name=os.path.join(
                                              runtime.work_directory,
                                              f"{self.symbol}_{self.ato_idx}_{stage}"),
-                                         save=(checkpoint is not None and
-                                               checkpoint.pyscf_chkfiles),
+                                         save=(record and checkpoint is not None
+                                               and checkpoint.pyscf_chkfiles),
                                          is_gpu=runtime.is_gpu,
                                          max_cycle=scf_config.max_cycles,
                                          conv_tol=_constrained_tolerance(scf_config),
@@ -568,9 +600,9 @@ class Excitation(object):
                 "excited-orbital overlap %.5f",
                 self.symbol, self.ato_idx, core_overlap, target_overlap)
         finally:
-            # store input/output
-            self.output[stage] = xch_calc.stdout.log.getvalue()
-            self.data[stage]   = pyscf_data(xch_calc)
+            if record:
+                self.output[stage] = xch_calc.stdout.log.getvalue()
+                self.data[stage]   = pyscf_data(xch_calc)
 
             # close logfile of mol if exists
             xch_mol.stdout.close()
@@ -582,7 +614,7 @@ class Excitation(object):
             spectator_mo=target_idx,
             spectator_overlap=f"{target_overlap:.5f}")
         
-        return
+        return float(xch_calc.e_tot)
     
     # run MBXAS from a set of pySCF calculations
     def _run_mbxas(self, gs_data, logger):
@@ -617,4 +649,106 @@ class Excitation(object):
             }
         
         logger.info("Finished in %.1f s", time.time() - start_time)
+        return
+
+    def _run_delta_scf(self, structure, gs_data, calculation, df_obj, logger,
+                       runtime, logging_config, checkpoint, purify):
+        """Replace the energies of bright bound final states by Delta-SCF.
+
+        Each selected state is an XCH calculation with the electron in that
+        FCH orbital (spin-purified like the main XCH). Its energy relative to
+        the main XCH moves the stick; the first transition and the alignment
+        reference are unchanged. A failed state keeps its orbital energy.
+        """
+        start_time = time.time()
+        logger.warning(
+            "delta_scf_states is experimental: corrected states and the rest "
+            "of the spectrum lie on different energy scales, and satellites "
+            "keep the uncorrected energies")
+        fch = self.data["fch"].to_cpu()
+        gs = gs_data.to_cpu()
+        ch = self.channel
+        energies = np.array(self.mbxas["energies"], dtype=float)
+        absorption = np.asarray(self.mbxas["absorption"])
+        hole = core_hole_index(
+            self.mbxas["mb_overlap"][ch], fch.mo_occ[ch], self.orb_idx)
+        _, _, virtual = occ_unocc_indices(
+            gs.mo_occ[ch], fch.mo_occ[ch], self.orb_idx, core_hole_idx=hole)
+        eps = np.asarray(fch.mo_energy[ch])[virtual]
+        intensity = energies * np.mean(absorption**2, axis=0)
+        first = int(np.flatnonzero(
+            virtual == _xch_target_index(fch, hole, ch))[0])
+
+        order = np.argsort(eps)
+        groups = []
+        for j in order:
+            if groups and eps[j] - eps[groups[-1][-1]] < DEGENERATE_ORBITAL_TOL:
+                groups[-1].append(j)
+            else:
+                groups.append([j])
+        bright = DELTA_SCF_MIN_INTENSITY * intensity.max()
+        selected = [
+            group for group in groups
+            if first not in group and eps[group[0]] < 0
+            and intensity[group].sum() >= bright
+        ][:self.config.delta_scf_states]
+
+        def state_energy(group, label):
+            mixed = self._run_xch(
+                structure, gs_data, calculation, df_obj, logger, runtime,
+                logging_config, checkpoint, target_idx=int(virtual[group[0]]),
+                label=label, record=False)
+            if not purify:
+                return mixed
+            partner = _triplet_partner(fch, ch, virtual[group])
+            triplet = self._run_xch(
+                structure, gs_data, calculation, df_obj, logger, runtime,
+                logging_config, checkpoint, triplet=True,
+                target_idx=partner, label=label + " triplet", record=False)
+            return 2 * mixed - triplet
+
+        reference = float(self.data["xch"].e_tot)
+        if purify:
+            reference = 2 * reference - float(self.data["xch_triplet"].e_tot)
+        ceiling = energies[first] + float(fch.e_tot) - reference
+
+        status = np.zeros(len(energies), dtype=np.int8)
+        status[[j for group in groups if first in group for j in group]] = 1
+        corrected = energies.copy()
+        for group in selected:
+            target = group[0]
+            label = f"dSCF MO {int(virtual[target])}"
+            try:
+                value = energies[first] + state_energy(group, label) - reference
+                if not energies[first] <= value <= ceiling:
+                    raise RuntimeError(
+                        "energy {:.2f} eV outside the bound range "
+                        "[{:.2f}, {:.2f}] eV".format(
+                            value * units.Ha, energies[first] * units.Ha,
+                            ceiling * units.Ha))
+            except (RuntimeError, ValueError) as error:
+                status[group] = -1
+                logger.warning("%s failed, orbital energy kept: %s", label, error)
+                continue
+            corrected[group] = value
+            status[group] = 1
+            logger.info("%s: %+.3f eV -> %+.3f eV above the first peak",
+                        label, (energies[target] - energies[first]) * units.Ha,
+                        (value - energies[first]) * units.Ha)
+
+        self.mbxas["energies_rigid"] = energies
+        self.mbxas["energies"] = corrected
+        self.mbxas["delta_scf_status"] = status
+        failed = int(np.sum([status[g[0]] == -1 for g in selected]))
+        summary = format_log_fields({
+            "states": len(selected),
+            "corrected": len(selected) - failed,
+            "failed": failed,
+        })
+        if failed:
+            logger.warning("Finished in %.1f s with failures\n%s",
+                           time.time() - start_time, summary)
+        else:
+            logger.info("Finished in %.1f s\n%s",
+                        time.time() - start_time, summary)
         return
