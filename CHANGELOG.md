@@ -4,6 +4,8 @@ Entries describe what changed for someone using the package. Conventions in `AGE
 
 ## [Unreleased]
 
+## [0.8.2] - 2026-12-16
+
 ### Upgrade notes
 - Halve closed-shell intensities when comparing with spectra from 0.8.1 or earlier.
 - Excite open-shell sites in both spin channels (`channel="auto"`) before combining their spectra.
