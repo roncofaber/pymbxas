@@ -13,7 +13,8 @@ import copy
 import logging
 
 # pymbxas utils
-from pymbxas.build.structure import rotate_structure, ase_to_mole
+from pymbxas.build.structure import ase_to_mole
+from pymbxas.build.align import get_alignments, transform_structure
 from pymbxas.utils.basis import get_AO_permutation, get_l_val
 from pymbxas.mbxas.broaden import get_mbxas_spectra
 from pymbxas.io.write import write_data_to_fchk
@@ -263,90 +264,43 @@ class Spectra():
         self.__dict__.pop("_h5_source", None)
         return
     
-    def align_to(self, structure, alignment):
-        
-        # can we use the sea urchin here?
-        try:
-            import sea_urchin.alignement.align as ali
-        except ImportError:
-            raise ImportError("You need SeaUrchin compiled for this to work.")
-
-        # get alignments to mean structure
-        rot, tr, perm, inv, dh = ali.get_RTPI(self.structure, structure, alignment)
-        
-        # transform self
-        self.transform(rot, tr, perm, inv, atype=alignment["type"])
-        
+    def align_to(self, structure, invert=True, labels=None):
+        """Align this spectrum onto structure (see ``build.align.get_alignments``)."""
+        rot, tr, perm, inv, _ = get_alignments(
+            [self.structure], structure, invert=invert, labels=labels)
+        self.transform(rot[0], tr[0], perm[0], inv[0])
         return
-    
-    def transform(self, rot=None, tr=None, perm=None,
-                       inv=None, atype=None):
-        
+
+    def transform(self, rot=None, tr=None, perm=None, inv=1):
+        """Move the structure, orbitals and amplitudes by an alignment.
+
+        The structure becomes ``inv * structure[perm] @ rot.T + tr``; orbital
+        coefficients follow the rotation, permutation and inversion.
+        """
         if rot is None:
             rot = np.eye(3)
         if tr is None:
             tr = np.zeros(3)
-        # no inversion? Use det of rot #TODO
-        if inv is None:
-            inv = np.round(np.linalg.det(rot))
         if perm is None:
-            perm = list(range(len(self.structure)))
-        if atype is None:
-            atype = "fastoverlap"
-            logger.debug("No alignment type supplied; using fastoverlap")
-        
-        # generate rotated structure
-        structure = rotate_structure(self.structure, rot, tr, perm, inv, atype)
-        
-        # convert to mole
+            perm = np.arange(len(self.structure))
+        perm = np.asarray(perm)
+
+        structure = transform_structure(self.structure, rot, tr, perm, inv)
         mol = ase_to_mole(
             structure, verbose=0, **_molecule_settings(self.calc_settings))
-                        
-        # generate rotation matrix from rotM
-        U = mol.ao_rotation_matrix(rot)
-        
-        # get permutation of AOs to match structure perm
-        AO_permutation = get_AO_permutation(mol, perm)
-        
-        # calculate inversion contribution
-        inv_A = inv**get_l_val(mol)
-        
-        ali_MOs = np.array([(inv_A*U).T.dot(self._mo_coeff[ch][AO_permutation])
-                            for ch in range(self._mo_coeff.shape[0])])
-        
-        # reassign variables
-        self.structure = structure
-        self._mo_coeff = ali_MOs
-        self.mol       = mol
-        self._amplitude = inv*rot@(self.amplitude)
-        
-        # change excited index to follow permutation
-        if perm is not None:
-            self._exc_idx = np.argwhere(perm==self.exc_idx)[0][0]
-        
-        return
-    
-    def align_to_reference(self, reference, alignment, subset=None):
-        
-        # can we use the sea urchin here?
-        try:
-            import sea_urchin.alignement.align as ali
-        except ImportError:
-            raise ImportError("You need SeaUrchin compiled for this to work.")
 
-        if subset is None:
-            structure = self.structure
-        else:
-            structure = self.structure[subset]
-        
-        rot, tr, perm, inv, _ = ali.get_RTPI(structure, reference, alignment)
-        
-        assert inv in [-1, 1]
-        
-        self.transform(rot=rot, tr=tr, perm=perm, inv=inv, atype=alignment["type"])
-        
+        U = mol.ao_rotation_matrix(rot)
+        AO_permutation = get_AO_permutation(mol, perm)
+        inv_A = inv**get_l_val(mol)
+
+        self.structure = structure
+        self._mo_coeff = np.array([(inv_A*U).T.dot(self._mo_coeff[ch][AO_permutation])
+                                   for ch in range(self._mo_coeff.shape[0])])
+        self.mol = mol
+        self._amplitude = inv*rot@(self.amplitude)
+        self._exc_idx = int(np.flatnonzero(perm == self._exc_idx)[0])
         return
-    
+
     def get_CMO_projection(self, AO_to_proj, mol=None):
         
         if mol is None:

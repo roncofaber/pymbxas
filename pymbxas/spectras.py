@@ -12,6 +12,7 @@ import copy
 from pymbxas import Spectra
 from pymbxas.spectra import site_weights
 from pymbxas.io import h5
+from pymbxas.build.align import align_to_mean, get_alignments
 
 #%%
 
@@ -345,67 +346,27 @@ class Spectras():
             show_resolved=show_resolved,
             show_cumulative=show_cumulative, figsize=figsize)
     
-    def align_labels_to_mean_structures(self, alignment):
-        
-
+    def align_labels_to_mean_structures(self, invert=True, labels=None):
+        """Align the members of each atomic label onto that label's mean structure."""
         for lab in set(self.labels):
-            
-            if lab == -1: #ignore noise
+            if lab == -1:
                 continue
-            
-            self._align_label_to_mean_structure(lab, alignment)
-            
+            spectras = self.__get_atomic_label(lab)
+            _, alignments = align_to_mean(
+                [sp.structure for sp in spectras], invert=invert, labels=labels)
+            for spectra, args in zip(spectras, zip(*alignments[:4])):
+                spectra.transform(*args)
         self._aligned = True
-        
         return
-    
-    def align_spectras_to_structure(self, ref_structure, alignment):
-        
-        # can we use the sea urchin here?
-        try:
-            import sea_urchin.alignement.align as ali
-        except ImportError:
-            raise ImportError("You need SeaUrchin compiled for this to work.")
 
-        # get structures
-        structures = [sp.structure for sp in self]
-        
-        # get alignments to mean structure
-        rot, tr, perm, inv, dh = ali.get_RTPI(structures, ref_structure, alignment)
-        
-        for cc, spectra in enumerate(self):
-            spectra.transform(rot=rot[cc], tr=tr[cc], perm=perm[cc],
-                              inv=inv[cc], atype=alignment["type"])
-        
+    def align_spectras_to_structure(self, ref_structure, invert=True, labels=None):
+        """Align every member onto ref_structure."""
+        alignments = get_alignments([sp.structure for sp in self], ref_structure,
+                                    invert=invert, labels=labels)
+        for spectra, args in zip(self, zip(*alignments[:4])):
+            spectra.transform(*args)
         return
-    
-    def _align_label_to_mean_structure(self, label, alignment):
-        
-        # can we use the sea urchin here?
-        try:
-            import sea_urchin.alignement.align as ali
-        except ImportError:
-            raise ImportError("You need SeaUrchin compiled for this to work.")
 
-        # get spectras and structures
-        spectras   = self.__get_atomic_label(label)
-        structures = [sp.structure for sp in spectras]
-        
-        # calculate mean structure
-        __, mstrus = ali.align_to_mean_structure(structures, alignment,
-                                                 start_structure = structures[0])
-        
-        mean_structure = mstrus[-1]
-        
-        # get alignments to mean structure
-        rot, tr, perm, inv, dh = ali.get_RTPI(structures, mean_structure, alignment)
-        
-        for cc, spectra in enumerate(spectras):
-            spectra.transform(rot=rot[cc], tr=tr[cc], perm=perm[cc],
-                              inv=inv[cc], atype=alignment["type"])
-        
-        return
-    
     def get_mean_structure(self, label):
         
         # check alignment was done

@@ -35,7 +35,8 @@ The decomposition returns, on one energy grid, each order on its own (f1, f2, f3
 ## Other tools
 
 - `Spectra.get_orbital_rearrangement()` matches GS and FCH orbitals one to one by overlap and `plot_orbital_rearrangement()` draws the result, to visualize how the valence orbitals relax around the core hole.
-- `Spectras` supports selection by atom label, indexing and slicing, and structural alignment of the members (with the optional `sea_urchin` package).
+- `Spectras` supports selection by atom label, indexing and slicing, and structural alignment of the members with congrust (`pip install pymbxas[align]`): `align_spectras_to_structure(reference)` and `align_labels_to_mean_structures()` move each member's structure, orbitals and amplitudes onto a reference or onto its label's mean structure. Atoms pair by element, or by `labels` to tell chemically different atoms of one element apart; `invert=True` (default) also matches mirror images.
+- `pymbxas.explorer.clustering.cluster` clusters samples with HDBSCAN, optionally on a UMAP embedding (`umap-learn`), and `order_labels` numbers the clusters by mean energy.
 - `save(path)` and `load(path)` store and restore `Spectra` and `Spectras` as HDF5.
 
 ## Comparing with mbxas-qe
