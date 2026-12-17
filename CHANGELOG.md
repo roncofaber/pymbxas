@@ -19,7 +19,6 @@ Entries describe what changed for someone using the package. Conventions in `AGE
 - Spectra cover both 1s electrons of an atom: closed-shell intensities double and $df/dE$ is 2 times the spectrum
 - `ExcitationConfig.channel` defaults to `"auto"`, which excites beta in closed-shell and both channels in open-shell molecules; `"both"` excites both
 - `get_mbxas_spectra` and `Spectras` sum the alpha and beta excitations of an open-shell site and average the channels of a closed-shell site
-- The default functional is r2SCAN instead of B3LYP
 - Spin purification is on by default for closed-shell XCH calculations; `ExcitationConfig.spin_purification` defaults to `None` (automatic)
 
 ### Fixed
