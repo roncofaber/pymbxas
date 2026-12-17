@@ -16,11 +16,11 @@ pymbxas/
   spectra.py           Spectra: post-processing for one excitation
   spectras.py          Spectras: a collection of Spectra
   plotting.py          optional Matplotlib helpers
-  build/               ASE to PySCF conversion, calculator construction
+  build/               ASE to PySCF conversion, calculator construction, relaxation
   utils/               core-orbital search, localization, basis helpers
   io/                  HDF5 persistence, logging, SCF snapshots
   cli/, drivers/       the `mbxas` command line tool
-  md/, explorer/       molecular dynamics and a work-in-progress ML layer (not on the MBXAS path)
+  explorer/            work-in-progress ML layer (not on the MBXAS path)
 ```
 
 ## From structure to spectrum

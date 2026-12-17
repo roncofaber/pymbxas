@@ -176,6 +176,18 @@ def test_core_valence_basis_runs_h2o(tmp_path):
     assert len(obj.excitations) == 1
 
 
+def test_relax_shortens_a_stretched_bond():
+    pytest.importorskip("geometric")
+    from pymbxas import relax
+
+    stretched = ase.build.molecule("H2O")
+    stretched.set_distance(0, 1, 1.2, fix=0)
+    relaxed = relax(stretched, calculation=CalculationConfig(
+        xc="lda", basis="def2-svpd"))
+    assert stretched.get_distance(0, 1) == pytest.approx(1.2)
+    assert 0.95 < relaxed.get_distance(0, 1) < 1.0
+
+
 def test_x2c_raises_the_oxygen_edge(tmp_path):
     first = {}
     for x2c in (False, True):
