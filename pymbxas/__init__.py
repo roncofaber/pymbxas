@@ -23,7 +23,7 @@ __all__ = [
     "CalculationConfig", "CheckpointConfig", "Device", "ExcitationConfig",
     "LoggingConfig", "OccupationMethod", "RuntimeConfig", "SCFConfig",
     "PySCFMBXAS", "Spectra", "Spectras", "SpinChannel", "XCHReference",
-    "core_valence_basis",
+    "core_valence_basis", "relax",
 ]
 
 from pymbxas.config import (
@@ -35,3 +35,4 @@ from pymbxas.spectra import Spectra
 from pymbxas.spectras import Spectras
 from pymbxas.calculators.pyscf import PySCFMBXAS
 from pymbxas.utils.basis import core_valence_basis
+from pymbxas.build.relax import relax

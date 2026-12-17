@@ -4,6 +4,12 @@ Entries describe what changed for someone using the package. Conventions in `AGE
 
 ## [Unreleased]
 
+### Added
+- `relax()` relaxes a structure in the ground state through `pyscf.geomopt`
+
+### Removed
+- `pymbxas.md` and `pymbxas.tools`; use `relax()` for relaxation and `pyscf.md` for molecular dynamics
+
 ## [0.8.2] - 2026-12-16
 
 ### Upgrade notes
