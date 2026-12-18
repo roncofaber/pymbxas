@@ -6,7 +6,7 @@ import pytest
 
 import pymbxas.calculators.maxvol as maxvol_module
 from pymbxas.calculators.maxvol import (
-    apply_occupation_method, maxvol_occ, maxvol_select, mixed_occ,
+    added_electron_occ, apply_occupation_method, maxvol_occ, maxvol_select, mixed_occ,
     normalize_maxvol_warmup_calls, normalize_occupation_method,
 )
 
@@ -80,6 +80,20 @@ class _FakeUHF:
 
     def get_ovlp(self):
         return self._overlap
+
+
+def test_added_electron_occ_tracks_the_reference_and_adds_the_lowest():
+    mf = _FakeUHF(np.eye(4), nelec=(2, 2))
+    reference = np.stack([np.eye(4), np.eye(4)])
+    fch_occ = np.array([[1, 1, 0, 0], [1, 0, 0, 0]])
+    added_electron_occ(mf, reference, fch_occ, electron_channel=1,
+                       hole_channel=1, core_orbital=np.eye(4)[:, 1])
+    # Alpha keeps its reference orbitals although MO 2 is lower; beta keeps
+    # the core (MO 1, lowest) empty and adds the electron to MO 3, now
+    # below the former LUMO.
+    energies = np.array([[-1.0, 0.5, -2.0, 0.2], [-1.0, -20.0, 0.3, 0.1]])
+    occ = mf.get_occ(energies, reference)
+    assert np.array_equal(occ, [[1, 1, 0, 0], [1, 0, 0, 1]])
 
 
 def _occupation_fixture(array_module):
@@ -220,7 +234,7 @@ def _run_maxvol_pymbxas(tmp_path, gpu, occupation_method="maxvol"):
     assert "MAXVOL call" not in obj.excitations[0].output["xch"]
     assert "MIXED call" not in obj.excitations[0].output["fch"]
     app_log = (tmp_path / f"{occupation_method}.log").read_text()
-    assert app_log.count("Occupation tracking") == 3
+    assert app_log.count("Occupation tracking") == 1
     assert "[O:0 FCH] Converged" in app_log
     assert "[O:0 XCH] Converged" in app_log
     assert "\n\tcycles" in app_log

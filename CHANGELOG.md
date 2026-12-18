@@ -11,16 +11,19 @@ Entries describe what changed for someone using the package. Conventions in `AGE
 - `relax()` relaxes a structure in the ground state through `pyscf.geomopt`
 - `pymbxas.explorer.clustering` clusters samples with HDBSCAN, optionally on a UMAP embedding
 - `ExcitationConfig(xch_method="roks")` computes a spin-pure XCH energy with restricted open-shell Kohn-Sham
-- `ExcitationConfig(xch_window=...)` runs XCH from every FCH virtual within a window and keeps the lowest state
 - `SCFConfig(level_shift=...)` adds a level-shifted DIIS stage to the constrained-SCF recovery
 - `mbxas["xch_orbital_weights"]` records the FCH-orbital composition of the XCH excited electron
 
 ### Changed
+- XCH and its triplet track the FCH occupied orbitals and place the added electron in the lowest empty orbital at self-consistency; XCH energies drop where relaxation reorders the lowest FCH virtuals
 - Structural alignment of `Spectra` and `Spectras` uses congrust instead of sea_urchin
 
 ### Removed
 - `pymbxas.md` and `pymbxas.tools`; use `relax()` for relaxation and `pyscf.md` for molecular dynamics
 - `Spectra.align_to_reference`; use `align_to`
+
+### Fixed
+- `to_spectra()` raises a clear error when no excitation completed
 
 ## [0.8.2] - 2026-12-16
 

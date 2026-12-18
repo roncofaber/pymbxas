@@ -27,7 +27,7 @@ from pymbxas.mbxas.mbxas import (
     core_hole_index, occ_unocc_indices, run_MBXAS_pyscf)
 
 # pyscf stuff
-from pymbxas.calculators.maxvol import apply_occupation_method
+from pymbxas.calculators.maxvol import apply_occupation_method, added_electron_occ
 from pymbxas.calculators.scf import run_constrained_scf
 from pymbxas.calculators.roks import ROKSSolver
 import numpy as np
@@ -281,28 +281,15 @@ class Excitation(object):
                 self._run_roks(structure, gs_data, calculation, df_obj,
                                with_log_context(site_logger, stage="ROKS"),
                                runtime)
-            elif self.config.xch_window:
-                self._run_xch_lowest(
-                    structure, gs_data, calculation, df_obj, xch_logger,
-                    runtime, logging_config, checkpoint)
             else:
                 self._run_xch(
                     structure, gs_data, calculation, df_obj, xch_logger,
                     runtime, logging_config, checkpoint)
             if purify and self.config.xch_method != "roks":
-                partner = {}
-                if self.config.xch_window:
-                    fch = self.data["fch"].to_cpu()
-                    partner = dict(
-                        target_idx=_triplet_partner(
-                            fch, self.channel, [self._xch_start]),
-                        targets=sorted({_triplet_partner(fch, self.channel, [t])
-                                        for t in self._xch_targets}))
                 self._run_xch(
                     structure, gs_data, calculation, df_obj,
                     with_log_context(site_logger, stage="XCH triplet"),
-                    runtime, logging_config, checkpoint, triplet=True,
-                    **partner)
+                    runtime, logging_config, checkpoint, triplet=True)
         else:
             with_log_context(site_logger, stage="XCH").info(
                 "Alignment skipped; returned energies are raw FCH eigenvalues")
@@ -487,15 +474,16 @@ class Excitation(object):
     # run the XCH calculation
     def _run_xch(self, structure, gs_data, calculation, df_obj, logger,
                  runtime, logging_config, checkpoint, triplet=False,
-                 target_idx=None, label=None, record=True, targets=None):
+                 target_idx=None, label=None, record=True):
         """Run the XCH state, or with triplet=True its M_S = +-1 partner.
 
-        The triplet keeps the FCH core hole and adds the electron to the
-        lowest empty orbital of the other spin channel. target_idx places the
-        electron in another FCH orbital; record=False keeps the result out
-        of self.data. The excited electron must stay within the span of the
-        FCH orbitals ``targets`` (default: the target alone). Returns the
-        total energy.
+        The FCH occupied orbitals are tracked and the added electron (in the
+        other spin channel for the triplet) takes the lowest empty orbital
+        other than the core hole, so it relaxes into the lowest state.
+        target_idx, or delta_scf_states, instead holds the electron in that
+        FCH orbital with the occupation tracker, and the converged orbital
+        must overlap it. record=False keeps
+        the result out of self.data. Returns the total energy.
         """
         
         start_time = time.time()
@@ -517,7 +505,11 @@ class Excitation(object):
         electron_channel = 1 - self.channel if triplet else self.channel
         if triplet:
             spin += 4 * self.channel - 2
-        occupation_method = self.config.occupation.value
+        # Bound-state dSCF compares states that hold the electron in chosen
+        # FCH orbitals, so its reference XCH is held in the LUMO as well.
+        pinned = target_idx is not None or self.config.delta_scf_states > 0
+        occupation_method = (self.config.occupation.value if pinned
+                             else f"{self.config.occupation.value} + aufbau electron")
         maxvol_warmup_calls = self.config.mom_warmup_calls
         logger.info("Starting calculation\n%s", format_log_fields({
             "occupation method": occupation_method,
@@ -543,8 +535,7 @@ class Excitation(object):
         if target_idx is None:
             target_idx = _xch_target_index(
                 data, -1 if triplet else hole_idx, electron_channel)
-        reference = _as_numpy(data.mo_coeff[electron_channel])[
-            :, list(targets) if targets is not None else [target_idx]]
+        reference = _as_numpy(data.mo_coeff[electron_channel])[:, [target_idx]]
         if _as_numpy(occupation[electron_channel])[target_idx] != 0:
             raise RuntimeError(
                 f"Selected XCH target orbital {target_idx} is already occupied")
@@ -599,10 +590,14 @@ class Excitation(object):
         # Construct new density matrix with new occupation pattern
         dm_u = xch_calc.make_rdm1(scf_guess, occupation)
 
-        # Apply the same occupation constraint used for FCH.
-        xch_calc = apply_occupation_method(
-            xch_calc, scf_guess, occupation, occupation_method,
-            maxvol_warmup_calls=maxvol_warmup_calls)
+        if pinned:
+            xch_calc = apply_occupation_method(
+                xch_calc, scf_guess, occupation, occupation_method,
+                maxvol_warmup_calls=maxvol_warmup_calls)
+        else:
+            xch_calc = added_electron_occ(
+                xch_calc, scf_guess, data.mo_occ, electron_channel,
+                self.channel, scf_guess[self.channel][:, hole_idx])
         logger.debug("Attached %s occupation controller", occupation_method)
 
         try:
@@ -641,7 +636,7 @@ class Excitation(object):
                 (electron_coeff[:, occupied].T @ S_np @ reference)**2, axis=1)
             target_overlap = (float(np.sqrt(target_weights.max()))
                               if target_weights.size else 0.0)
-            if target_overlap < XCH_ORBITAL_OVERLAP_TOL:
+            if pinned and target_overlap < XCH_ORBITAL_OVERLAP_TOL:
                 raise RuntimeError(
                     "{} excited electron collapsed for {} atom #{} "
                     "(target MO {} overlap {:.5f} < {})".format(
@@ -704,7 +699,9 @@ class Excitation(object):
                                      x2c=calculation.x2c, is_gpu=runtime.is_gpu,
                                      grid_level=self.xch_scf.grid_level)
         solver = ROKSSolver(calc, docc, hole, target, ch)
-        solver.run(coeff, max_iter=self.xch_scf.max_cycles)
+        # PySCF's default gradient criterion for the same energy tolerance.
+        gtol = float(np.sqrt(_constrained_tolerance(self.xch_scf)))
+        solver.run(coeff, gtol=gtol, max_iter=self.xch_scf.max_cycles)
         if not solver.converged:
             raise RuntimeError(
                 "ROKS did not converge in {} iterations for {} atom #{}".format(
@@ -736,59 +733,6 @@ class Excitation(object):
             "time": f"{time.time() - start_time:.1f} s",
         }))
         return solver.energy
-
-    def _run_xch_lowest(self, structure, gs_data, calculation, df_obj, logger,
-                        runtime, logging_config, checkpoint):
-        """Run XCH from every FCH virtual within xch_window (eV) of the lowest
-        and keep the lowest converged state as the XCH.
-
-        Each run may mix the candidate orbitals; it must keep the core hole
-        and its excited electron within their span.
-        """
-        fch = self.data["fch"].to_cpu()
-        S = _as_numpy(fch.mol.intor("int1e_ovlp"))
-        hole = _fch_core_hole_index(fch, gs_data.to_cpu(), self.channel,
-                                    self.orb_idx, S)
-        occ = _as_numpy(fch.mo_occ[self.channel])
-        eps = _as_numpy(fch.mo_energy[self.channel])
-        virtual = np.flatnonzero(occ == 0)
-        virtual = virtual[virtual != hole]
-        virtual = virtual[np.argsort(eps[virtual])]
-        window = self.config.xch_window / units.Ha
-        candidates = [int(v) for v in virtual
-                      if eps[v] - eps[virtual[0]] <= window + 1e-12]
-        self._xch_targets = candidates
-        results = {}
-        for target in candidates:
-            try:
-                results[target] = self._run_xch(
-                    structure, gs_data, calculation, df_obj,
-                    with_log_context(logger, stage=f"XCH from MO {target}"),
-                    runtime, logging_config, checkpoint, target_idx=target,
-                    targets=candidates, label=f"XCH from MO {target}")
-            except RuntimeError as error:
-                logger.warning("XCH from MO %d failed: %s", target, error)
-        if not results:
-            raise RuntimeError("XCH failed from every candidate orbital for "
-                               "{} atom #{}".format(self.symbol, self.ato_idx))
-        best = min(results, key=results.get)
-        self._xch_start = best
-        for target in candidates:
-            stage = f"xch_from_mo_{target}"
-            if target == best:
-                self.data["xch"] = self.data.pop(stage)
-                self.output["xch"] = self.output.pop(stage)
-            else:
-                self.data.pop(stage, None)
-                self.output.pop(stage, None)
-        logger.info("Lowest XCH state\n%s", format_log_fields({
-            "candidate MOs": candidates,
-            "started from MO": best,
-            "energies (eV, relative)": [
-                round((results[t] - results[best]) * units.Ha, 4)
-                for t in candidates if t in results],
-        }))
-        return results[best]
 
     # run MBXAS from a set of pySCF calculations
     def _run_mbxas(self, gs_data, logger):
