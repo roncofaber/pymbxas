@@ -152,6 +152,12 @@ class _ConfigTemplate:
         return bool(getattr(self, "_is_snapshot", False))
 
 
+def _non_negative_number(name, value):
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or value < 0:
+        raise ValueError(f"{name} must be a non-negative number")
+    return float(value)
+
+
 def _positive_number(name, value, *, allow_none=False):
     if value is None and allow_none:
         return None
@@ -198,8 +204,11 @@ class SCFConfig(_ConfigTemplate):
     diis_cycles: int = 50
     damping: float = 0.2
     second_order: bool = False
+    level_shift: float = 0.0
 
     def __post_init__(self):
+        object.__setattr__(self, "level_shift", _non_negative_number(
+            "level_shift", self.level_shift))
         if (isinstance(self.max_cycles, bool)
                 or not isinstance(self.max_cycles, int)
                 or self.max_cycles < 1):
@@ -225,7 +234,8 @@ class SCFConfig(_ConfigTemplate):
     @classmethod
     def from_dict(cls, values):
         # Checkpoints written before the SCF recovery was simplified carry these.
-        if isinstance(values, Mapping):
+        # Their level_shift (0.2) belonged to the removed recovery scheme.
+        if isinstance(values, Mapping) and "mixing_cycles" in values:
             values = {key: value for key, value in values.items()
                       if key not in ("mixing_cycles", "level_shift")}
         return cls(**_strict_mapping(cls, values))
@@ -294,9 +304,28 @@ class ExcitationConfig(_ConfigTemplate):
     mom_warmup_calls: int = 2
     spin_purification: Optional[bool] = None
     delta_scf_states: int = 0
+    xch_window: float = 0.0
+    xch_method: str = "uks"
 
     def __post_init__(self):
         object.__setattr__(self, "channel", SpinChannel.normalize(self.channel))
+        object.__setattr__(self, "xch_window", _non_negative_number(
+            "xch_window", self.xch_window))
+        if self.xch_method not in ("uks", "roks"):
+            raise ValueError("xch_method must be 'uks' or 'roks'")
+        if self.xch_method == "roks" and self.spin_purification is False:
+            raise ValueError("xch_method='roks' is spin-pure; it needs "
+                             "spin_purification None or True")
+        if (self.xch_method == "roks"
+                and XCHReference.normalize(self.xch_reference).value != "lumo"):
+            raise ValueError("xch_method='roks' supports xch_reference='lumo' only")
+        if self.xch_window and self.delta_scf_states:
+            raise ValueError("xch_window cannot be combined with delta_scf_states")
+        if self.xch_method == "roks" and self.xch_window:
+            raise ValueError("xch_window applies to xch_method='uks' only")
+        if self.xch_method == "roks" and self.delta_scf_states:
+            raise ValueError("delta_scf_states is not available with "
+                             "xch_method='roks'")
         if not isinstance(self.xch, bool):
             raise ValueError("xch must be a boolean")
         if self.spin_purification is not None and not isinstance(
@@ -334,6 +363,8 @@ class ExcitationConfig(_ConfigTemplate):
             "mom_warmup_calls": self.mom_warmup_calls,
             "spin_purification": self.spin_purification,
             "delta_scf_states": self.delta_scf_states,
+            "xch_window": self.xch_window,
+            "xch_method": self.xch_method,
         }
 
     @classmethod
