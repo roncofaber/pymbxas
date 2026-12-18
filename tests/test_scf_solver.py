@@ -159,3 +159,15 @@ def test_fch_state_diagnostics_recognizes_a_pure_target_doublet():
     assert diagnostics["spin_contamination"] == pytest.approx(0.0)
     assert diagnostics["occupied_determinant"] == pytest.approx(1.0)
     assert diagnostics["minimum_singular_value"] == pytest.approx(1.0)
+
+
+def test_level_shift_runs_as_a_stage_after_damping_and_is_reset():
+    calculator = _FakeSCF()
+    result = run_constrained_scf(
+        calculator, np.zeros((2, 2, 2)), logging.getLogger("test"),
+        max_cycle=100, diis_cycles=20, level_shift=0.2)
+
+    assert [item.solver for item in result._pymbxas_scf_attempts] == [
+        "DIIS", "damped DIIS", "level-shifted DIIS"]
+    assert [item.cycles for item in result._pymbxas_scf_attempts] == [20, 20, 60]
+    assert calculator.level_shift == 0.0

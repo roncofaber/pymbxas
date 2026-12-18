@@ -100,8 +100,9 @@ def _log_exhausted(log, attempt):
 
 
 def run_constrained_scf(calculator, dm0, log, *, max_cycle, diis_cycles=50,
-                        damping=0.2, second_order=False):
-    """Run constrained SCF with DIIS, then damped DIIS, then optionally SOSCF.
+                        damping=0.2, second_order=False, level_shift=0.0):
+    """Run constrained SCF with DIIS, then damped DIIS, then optionally a
+    level-shifted DIIS and SOSCF.
 
     All stages retain the occupation pattern installed on ``calculator``.
     Failed stages restart from the lowest-gradient orbitals observed so far.
@@ -137,7 +138,8 @@ def run_constrained_scf(calculator, dm0, log, *, max_cycle, diis_cycles=50,
     # Stage 2: restart from the best orbitals with a fresh DIIS history and
     # damping. A level shift is not used: it slows the final convergence.
     remaining = max_cycle - used_cycles
-    damped_cycles = min(diis_cycles, remaining) if second_order else remaining
+    damped_cycles = (min(diis_cycles, remaining)
+                     if second_order or level_shift else remaining)
     if damped_cycles:
         _log_retry(log, attempt, "damped DIIS", damping=damping)
         calculator.damp = float(damping)
@@ -152,7 +154,26 @@ def run_constrained_scf(calculator, dm0, log, *, max_cycle, diis_cycles=50,
                 _log_exhausted(log, attempt)
             return finish(calculator)
 
-    # Stage 3: second-order orbital optimization is effective near a DIIS
+    # Stage 3: shift the empty orbitals of the constrained occupation up, which
+    # damps flips between nearly degenerate orbitals (STEP, Carter-Fenk and
+    # Herbert, JCTC 16, 5067 (2020)). The shift does not move the solution.
+    if level_shift:
+        remaining = max_cycle - used_cycles
+        shifted_cycles = min(diis_cycles, remaining) if second_order else remaining
+        _log_retry(log, attempt, "level-shifted DIIS", level_shift=level_shift)
+        calculator.level_shift = float(level_shift)
+        calculator.max_cycle = shifted_cycles
+        calculator.kernel(dm0=tracker.density(calculator))
+        attempt = _record_attempt(calculator, "level-shifted DIIS", tracker)
+        attempts.append(attempt)
+        used_cycles += attempt.cycles
+        calculator.level_shift = 0.0
+        if calculator.converged or used_cycles >= max_cycle:
+            if not calculator.converged:
+                _log_exhausted(log, attempt)
+            return finish(calculator)
+
+    # Stage 4: second-order orbital optimization is effective near a DIIS
     # plateau, but its continuous orbital rotations do not reapply MOM/maxvol.
     # It is therefore an explicit diagnostic opt-in for constrained states.
     if not second_order:

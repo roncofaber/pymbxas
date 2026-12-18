@@ -17,6 +17,7 @@ Python package for molecular K-edge X-ray absorption spectra with the many-body 
 | `pymbxas/calculators/pyscf.py` | `PySCFMBXAS`, the entry point; owns the ground state |
 | `pymbxas/calculators/excitation.py` | `Excitation`: FCH, XCH and amplitudes for one site |
 | `pymbxas/calculators/maxvol.py` | Occupation tracking for constrained SCF |
+| `pymbxas/calculators/roks.py` | ROKS solver for the optional spin-pure XCH energy |
 | `pymbxas/mbxas/` | Overlaps, determinant amplitudes, shake-up orders, broadening |
 | `pymbxas/spectra.py`, `spectras.py` | Post-processing: spectra, decompositions, plots |
 | `pymbxas/config.py` | Configuration classes |

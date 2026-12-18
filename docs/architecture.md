@@ -9,6 +9,7 @@ pymbxas/
     pyscf.py           PySCFMBXAS: entry point, owns the ground state
     excitation.py      Excitation: one core excitation (FCH, XCH, amplitudes)
     maxvol.py          maximum-volume occupation tracking for constrained SCF
+    roks.py            restricted open-shell Kohn-Sham solver for the XCH energy
   mbxas/
     mbxas.py           overlap matrices, A and K, one-body amplitudes
     shakeup.py         higher-order (f2, f3) amplitudes and overlap sticks

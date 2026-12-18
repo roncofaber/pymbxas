@@ -410,7 +410,7 @@ def test_save_writes_configs_and_chkfile_shaped_root(tiny_calc, tmp_path):
             "config", "fch_scf_config", "xch_scf_config", "provenance",
             "fch", "xch", "xch_triplet", "mbxas"}
         assert set(exc["mbxas"]) == {"energies", "absorption", "mb_overlap",
-                                     "dipole_KS", "basis_ovlp"}
+                                     "dipole_KS", "basis_ovlp", "xch_orbital_weights"}
         assert h5.read_text(exc["fch"], "output").startswith("")
         assert h5.read_json(
             f, "calculation_config") == tiny_calc.calculation.to_dict()
