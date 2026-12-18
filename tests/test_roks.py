@@ -60,28 +60,10 @@ def test_roks_xch_is_spin_pure_and_keeps_the_core_hole(tmp_path):
     assert weights.max() > 0.9
 
 
-def test_xch_window_keeps_the_lowest_state(tmp_path):
-    energies = {}
-    for window in (0.0, 5.0):
-        obj = PySCFMBXAS(ase.build.molecule("H2O"), checkpoint=None,
-                         calculation=CalculationConfig(xc="lda",
-                                                       basis="def2-svpd"))
-        obj.run("O", excitation=ExcitationConfig(xch_window=window),
-                runtime=RuntimeConfig(work_directory=tmp_path),
-                logging=LoggingConfig(pymbxas_verbosity=1, pyscf_verbosity=0,
-                                      pyscf_console=False))
-        energies[window] = float(obj.excitations[0].data["xch"].e_tot)
-    assert energies[5.0] <= energies[0.0] + 1e-6
-
-
 @pytest.mark.parametrize("options", [
-    dict(xch_window=1.0), dict(xch_reference="density"),
+    dict(xch_reference="density"),
     dict(delta_scf_states=2), dict(spin_purification=False)])
 def test_roks_rejects_unsupported_options(options):
     with pytest.raises(ValueError):
         ExcitationConfig(xch_method="roks", **options)
 
-
-def test_xch_window_rejects_delta_scf_states():
-    with pytest.raises(ValueError):
-        ExcitationConfig(xch_window=1.0, delta_scf_states=2)

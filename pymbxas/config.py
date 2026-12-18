@@ -304,13 +304,10 @@ class ExcitationConfig(_ConfigTemplate):
     mom_warmup_calls: int = 2
     spin_purification: Optional[bool] = None
     delta_scf_states: int = 0
-    xch_window: float = 0.0
     xch_method: str = "uks"
 
     def __post_init__(self):
         object.__setattr__(self, "channel", SpinChannel.normalize(self.channel))
-        object.__setattr__(self, "xch_window", _non_negative_number(
-            "xch_window", self.xch_window))
         if self.xch_method not in ("uks", "roks"):
             raise ValueError("xch_method must be 'uks' or 'roks'")
         if self.xch_method == "roks" and self.spin_purification is False:
@@ -319,10 +316,6 @@ class ExcitationConfig(_ConfigTemplate):
         if (self.xch_method == "roks"
                 and XCHReference.normalize(self.xch_reference).value != "lumo"):
             raise ValueError("xch_method='roks' supports xch_reference='lumo' only")
-        if self.xch_window and self.delta_scf_states:
-            raise ValueError("xch_window cannot be combined with delta_scf_states")
-        if self.xch_method == "roks" and self.xch_window:
-            raise ValueError("xch_window applies to xch_method='uks' only")
         if self.xch_method == "roks" and self.delta_scf_states:
             raise ValueError("delta_scf_states is not available with "
                              "xch_method='roks'")
@@ -363,7 +356,6 @@ class ExcitationConfig(_ConfigTemplate):
             "mom_warmup_calls": self.mom_warmup_calls,
             "spin_purification": self.spin_purification,
             "delta_scf_states": self.delta_scf_states,
-            "xch_window": self.xch_window,
             "xch_method": self.xch_method,
         }
 

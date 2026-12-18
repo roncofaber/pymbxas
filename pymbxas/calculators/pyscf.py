@@ -655,6 +655,10 @@ class PySCFMBXAS:
     # convert object to Spectra object
     def to_spectra(self, *, index=None):
 
+        if not self.excitations:
+            raise ValueError(
+                "no completed excitations to convert; check the outcomes "
+                "returned by run() or last_excitation_outcomes")
         if index is None:
             indexes = list(range(len(self.excitations)))
         else:

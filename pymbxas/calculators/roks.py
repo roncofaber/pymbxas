@@ -95,27 +95,36 @@ class ROKSSolver:
                 grad += weight * 2.0 * f_mo * (occ[s][None, :] - occ[s][:, None])
         return total, grad, parts, states
 
-    def preconditioner(self, coeff, parts, pairs):
-        fock = 0.5 * (parts[0][1][0] + parts[0][1][1])
-        eps = np.diag(coeff.T @ fock @ coeff)
-        return np.maximum(4.0 * np.abs(eps[pairs[:, 1]] - eps[pairs[:, 0]]), 0.1)
+    def preconditioner(self, coeff, parts, states, pairs):
+        """Diagonal orbital Hessian from the spin orbital energies of both
+        determinants. For the core-excited pair the two spin channels nearly
+        cancel, which a spin-averaged estimate misses by orders of magnitude.
+        """
+        p, q = pairs[:, 0], pairs[:, 1]
+        hdiag = np.zeros(len(pairs))
+        for weight, (_, fock), occ in zip(WEIGHTS, parts, states):
+            for s in (0, 1):
+                eps = np.einsum("ip,ij,jp->p", coeff, fock[s], coeff)
+                hdiag += weight * 2.0 * (occ[s][p] - occ[s][q]) * (eps[q] - eps[p])
+        return np.maximum(np.abs(hdiag), 0.1)
 
     def run(self, coeff, gtol=1e-5, max_iter=200, max_step=0.2, memory=10,
             log=None):
-        """Optimize from restricted orbitals ``coeff`` (host array)."""
+        """Optimize from restricted orbitals ``coeff`` (host array) until the
+        gradient norm is below ``gtol``."""
         coeff = np.array(coeff, dtype=float, copy=True)
         nmo = coeff.shape[1]
         pairs = rotation_pairs(nmo, self.docc, self.core, self.excited)
         energy, grad_mat, parts, states = self.evaluate(coeff)
         g = grad_mat[pairs[:, 0], pairs[:, 1]]
-        hdiag = self.preconditioner(coeff, parts, pairs)
+        hdiag = self.preconditioner(coeff, parts, states, pairs)
         history = []
         self.converged = False
         for it in range(max_iter):
-            gmax = float(np.max(np.abs(g)))
+            gnorm = float(np.linalg.norm(g))
             if log is not None:
-                log(f"ROKS iter {it:3d}  E = {energy:.10f}  |g|max = {gmax:.2e}")
-            if gmax < gtol:
+                log(f"ROKS iter {it:3d}  E = {energy:.10f}  |g| = {gnorm:.2e}")
+            if gnorm < gtol:
                 self.converged = True
                 break
             q = g.copy()

@@ -370,6 +370,66 @@ def mixed_occ_(mf, reference_coeff, target_occ, warmup_calls=2,
 mixed_occ = mixed_occ_
 
 
+def added_electron_occ_(mf, reference_coeff, reference_occ, electron_channel,
+                        hole_channel, core_orbital, tol=0.01, max_iter=100):
+    """Track a reference occupied space and add one electron by aufbau.
+
+    The occupied orbitals of ``reference_occ`` (the FCH state) are selected
+    by maximum volume, as in :func:`maxvol_occ_`. In ``electron_channel`` the
+    added electron then takes the lowest-energy remaining orbital, except in
+    ``hole_channel`` the one with the largest overlap with ``core_orbital``.
+    The valence and the core hole stay as in the reference, and the added
+    electron occupies the lowest orbital of the current Fock matrix.
+    """
+    if not mf.istype("UHF"):
+        raise TypeError("added_electron_occ supports unrestricted UHF/UKS objects only")
+    reference_occ = _host_array(reference_occ)
+    references = [reference_coeff[s][:, reference_occ[s] > 0] for s in range(2)]
+    counts = [int(np.count_nonzero(reference_occ[s] > 0)) for s in range(2)]
+    expected = list(counts)
+    expected[electron_channel] += 1
+    if tuple(expected) != tuple(int(n) for n in mf.nelec):
+        raise ValueError(
+            f"reference occupation plus one electron gives {tuple(expected)}, "
+            f"but the SCF object requires {tuple(mf.nelec)}")
+
+    def get_occ(mo_energy=None, mo_coeff=None):
+        if mo_energy is None:
+            mo_energy = mf.mo_energy
+        if mo_coeff is None:
+            mo_coeff = mf.mo_coeff
+        xp = _array_module(mo_coeff[0])
+        occupations = xp.zeros_like(xp.asarray(mo_energy), dtype=float)
+        metric = xp.asarray(mf.get_ovlp())
+        for spin in range(2):
+            current = xp.asarray(mo_coeff[spin])
+            selected = np.empty(0, dtype=int)
+            if counts[spin]:
+                overlap = current.conj().T @ metric @ xp.asarray(references[spin])
+                scores = xp.sum(xp.abs(overlap) ** 2, axis=1).real
+                seed = _host_array(xp.argsort(scores)[-counts[spin]:]).astype(int)
+                selected = np.asarray(maxvol_select(
+                    overlap, initial_rows=seed, tol=tol,
+                    max_iter=max_iter).pivots, dtype=int)
+            if spin == electron_channel:
+                free = np.setdiff1d(np.arange(current.shape[1]), selected)
+                if spin == hole_channel:
+                    core = _host_array(xp.abs(
+                        current[:, xp.asarray(free)].conj().T @ metric
+                        @ xp.asarray(core_orbital)))
+                    free = np.delete(free, int(np.argmax(core)))
+                energy = _host_array(xp.asarray(mo_energy[spin]))[free]
+                selected = np.append(selected, free[int(np.argmin(energy))])
+            occupations[spin, xp.asarray(selected)] = 1.0
+        return occupations
+
+    mf.get_occ = get_occ
+    return mf
+
+
+added_electron_occ = added_electron_occ_
+
+
 def normalize_occupation_method(method):
     """Validate and normalize the public SCF occupation-method setting."""
     if not isinstance(method, str):
@@ -395,7 +455,7 @@ def apply_occupation_method(mf, reference_coeff, target_occ, method="mom",
 
 
 __all__ = [
-    "MaxvolResult", "OCCUPATION_METHODS", "maxvol_select", "maxvol_occ",
+    "MaxvolResult", "added_electron_occ", "added_electron_occ_", "OCCUPATION_METHODS", "maxvol_select", "maxvol_occ",
     "maxvol_occ_", "mixed_occ", "mixed_occ_", "normalize_occupation_method",
     "normalize_maxvol_warmup_calls", "apply_occupation_method",
 ]
