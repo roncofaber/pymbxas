@@ -19,7 +19,7 @@ from ase.io import read
 from pymbxas.drivers.acquisitor import pyscf_acquire
 from pymbxas.config import (
     CalculationConfig, ExcitationConfig, LoggingConfig, RuntimeConfig,
-    SCFConfig,
+    SCFConfig, XCH_SCF_DEFAULT,
 )
 
 
@@ -88,7 +88,8 @@ def main():
             raise ValueError(
                 "--xch-scf-config cannot be used when XCH is disabled")
         xch_scf = (
-            SCFConfig.from_dict(xch_scf_values) if excitation.xch else None)
+            SCFConfig.from_dict({**XCH_SCF_DEFAULT.to_dict(), **xch_scf_values})
+            if excitation.xch else None)
     except json.JSONDecodeError as e:
         print(f"Error decoding JSON: {e}", file=sys.stderr)
         return 1  # Indicate an error

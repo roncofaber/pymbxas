@@ -17,7 +17,7 @@ import pymbxas.io.write as write_module
 from pymbxas.calculators.pyscf import PySCFMBXAS
 from pymbxas.config import (
     CalculationConfig, CheckpointConfig, ExcitationConfig, LoggingConfig,
-    RuntimeConfig, SCFConfig,
+    RuntimeConfig, SCFConfig, XCH_SCF_DEFAULT,
 )
 from pymbxas.io.config import (
     configure_logger, format_log_fields, log_scf_completion,
@@ -97,7 +97,7 @@ def test_excite_reports_success_failure_and_skip(monkeypatch):
     default = ExcitationConfig(channel="beta")
     obj._excitations = [SimpleNamespace(
         ato_idx=2, channel=default.channel_index, config=default,
-        fch_scf=SCFConfig(), xch_scf=SCFConfig())]
+        fch_scf=SCFConfig(), xch_scf=XCH_SCF_DEFAULT)]
     obj._last_excitation_outcomes = ()
     obj.gs_data = object()
     obj.df_obj = None

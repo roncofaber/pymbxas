@@ -7,7 +7,7 @@ import pytest
 from pymbxas.calculators.scf import (
     normalize_scf_recovery_settings, run_constrained_scf,
 )
-from pymbxas.calculators.excitation import _fch_state_diagnostics
+from pymbxas.calculators.excitation import _check_lowest_electron, _fch_state_diagnostics
 
 
 class _FakeSCF:
@@ -171,3 +171,18 @@ def test_level_shift_runs_as_a_stage_after_damping_and_is_reset():
         "DIIS", "damped DIIS", "level-shifted DIIS"]
     assert [item.cycles for item in result._pymbxas_scf_attempts] == [20, 20, 60]
     assert calculator.level_shift == 0.0
+
+
+def test_second_order_xch_must_keep_the_electron_lowest():
+
+    eye = np.eye(4)
+    fch = SimpleNamespace(mo_coeff=[eye, eye], mo_occ=[np.array([1., 1., 0., 0.])] * 2)
+    occ = [np.array([1., 1., 0., 0.]), np.array([1., 1., 1., 0.])]
+
+    def xch(energies):
+        return SimpleNamespace(mo_coeff=[eye, eye], mo_occ=occ,
+                               mo_energy=[np.zeros(4), np.array(energies)])
+
+    _check_lowest_electron(xch([-1., -0.5, 0.1, 0.4]), fch, eye, 1, None, None, "XCH", "O", 0)
+    with pytest.raises(RuntimeError, match="above an empty orbital"):
+        _check_lowest_electron(xch([-1., -0.5, 0.4, 0.1]), fch, eye, 1, None, None, "XCH", "O", 0)
