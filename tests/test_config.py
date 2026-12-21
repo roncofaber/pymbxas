@@ -7,6 +7,7 @@ from pymbxas.calculators.pyscf import PySCFMBXAS
 from pymbxas.config import (
     CalculationConfig, CheckpointConfig, Device, ExcitationConfig,
     LoggingConfig, OccupationMethod, RuntimeConfig, SCFConfig, SpinChannel,
+    XCH_SCF_DEFAULT,
 )
 from pymbxas.io import h5
 
@@ -164,3 +165,22 @@ def test_high_level_configs_reject_invalid_values(factory, kwargs):
 def test_invalid_spin_channels_are_rejected(value):
     with pytest.raises(ValueError, match="channel"):
         ExcitationConfig(channel=value)
+
+
+@pytest.mark.parametrize("override, max_cycles", [("{}", 150), ('{"max_cycles": 80}', 80)])
+def test_cli_keeps_the_xch_scf_default(monkeypatch, override, max_cycles):
+    from pymbxas.cli import pyscf as cli
+
+    received = {}
+    monkeypatch.setattr(cli, "read", lambda path: None)
+    monkeypatch.setattr(cli, "pyscf_acquire", lambda atoms, **kwargs: received.update(kwargs))
+    monkeypatch.setattr(
+        "sys.argv", ["pymbxas", "in.xyz", "-e", "O", "--xch-scf-config", override])
+    cli.main()
+
+    assert received["xch_scf"] == XCH_SCF_DEFAULT.copy(max_cycles=max_cycles)
+
+
+def test_xch_scf_default_is_immutable():
+    with pytest.raises(TypeError, match="snapshot"):
+        XCH_SCF_DEFAULT.set(max_cycles=7)

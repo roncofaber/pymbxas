@@ -456,6 +456,11 @@ class CheckpointConfig(_ConfigTemplate):
         return cls(**_strict_mapping(cls, values))
 
 
+# The XCH default ends with second-order SCF, guarded by the lowest-orbital check
+# in Excitation; FCH keeps the plain default.
+XCH_SCF_DEFAULT = SCFConfig(max_cycles=150, second_order=True).snapshot()
+
+
 def snapshot_config(value, expected_type, name):
     """Validate and copy a public template into calculator-owned state."""
     if value is None:
@@ -468,5 +473,5 @@ def snapshot_config(value, expected_type, name):
 __all__ = [
     "CalculationConfig", "CheckpointConfig", "Device", "ExcitationConfig",
     "LoggingConfig", "OccupationMethod", "RuntimeConfig", "SCFConfig",
-    "SpinChannel", "snapshot_config",
+    "SpinChannel", "XCH_SCF_DEFAULT", "snapshot_config",
 ]

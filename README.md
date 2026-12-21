@@ -83,7 +83,6 @@ from pymbxas import (
 
 gs_scf = SCFConfig(max_cycles=120)
 fch_scf = gs_scf.copy().set(diis_cycles=60)
-xch_scf = fch_scf.copy()
 
 calc = PySCFMBXAS(
     structure,
@@ -95,7 +94,6 @@ calc.run(
     "O",
     excitation=ExcitationConfig(occupation="maxvol"),
     fch_scf=fch_scf,
-    xch_scf=xch_scf,
     runtime=RuntimeConfig(device="gpu", work_directory="outputs"),
     logging=LoggingConfig(pyscf_logfile="pyscf.log"),
 )

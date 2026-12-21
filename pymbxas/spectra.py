@@ -124,6 +124,9 @@ class Spectra():
 
         # store XAS data
         self._gs_energy = pyscf_obj.gs_data.e_tot
+        self._fch_energy = data.e_tot
+        xch = excitation.data.get("xch")
+        self._xch_energy = None if xch is None else xch.e_tot
         self._energies  = mbxas["energies"]
         self._energies_rigid = mbxas.get("energies_rigid", self._energies)
         self._amplitude = mbxas["absorption"]
@@ -169,6 +172,24 @@ class Spectra():
     @property
     def gs_energy(self):
         return Ha*self._gs_energy
+
+    @property
+    def fch_energy(self):
+        """FCH total energy (eV), None for files written before it was stored."""
+        value = getattr(self, "_fch_energy", None)
+        return None if value is None else Ha*value
+
+    @property
+    def xch_energy(self):
+        """XCH total energy (eV); None without XCH or for older files."""
+        value = getattr(self, "_xch_energy", None)
+        return None if value is None else Ha*value
+
+    @property
+    def ionization_energy(self):
+        """Delta-SCF core ionization energy E_FCH - E_GS (eV)."""
+        fch = self.fch_energy
+        return None if fch is None else fch - self.gs_energy
     
     @classmethod
     def load(cls, filename):
@@ -209,6 +230,10 @@ class Spectra():
         group.attrs["exc_idx"]   = -1 if self._exc_idx is None else int(self._exc_idx)
         group.attrs["label"]     = int(self._label)
         group.attrs["gs_energy"] = float(self._gs_energy)
+        for key in ("fch_energy", "xch_energy"):
+            value = getattr(self, "_" + key, None)
+            if value is not None:
+                group.attrs[key] = float(value)
         return
 
     def _read_from(self, group):
@@ -236,6 +261,10 @@ class Spectra():
         self._exc_idx   = None if exc_idx < 0 else exc_idx
         self._label     = int(group.attrs["label"])
         self._gs_energy = float(group.attrs["gs_energy"])
+        self._fch_energy = (float(group.attrs["fch_energy"])
+                            if "fch_energy" in group.attrs else None)
+        self._xch_energy = (float(group.attrs["xch_energy"])
+                            if "xch_energy" in group.attrs else None)
 
         self._h5_source = (group.file.filename, group.name)
 

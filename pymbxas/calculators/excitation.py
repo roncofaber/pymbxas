@@ -107,6 +107,34 @@ def _xch_target_index(data, core_hole_idx, channel):
     return int(virtual[np.argmin(energies[virtual])])
 
 
+def _check_lowest_electron(xch_calc, fch_data, S, electron_channel, hole_idx,
+                           hole_overlap, label, symbol, ato_idx, tol=1e-4):
+    """Fail an XCH whose added electron is not in the lowest empty orbital.
+
+    Second-order SCF keeps the occupation fixed, so it can converge with the
+    electron above an empty ordinary orbital. The added electron is the
+    occupied orbital least contained in the FCH occupied space; in the hole
+    channel the core hole (largest overlap with the FCH hole) is not counted
+    as empty.
+    """
+    occ = _as_numpy(xch_calc.mo_occ[electron_channel])
+    coeff = _as_numpy(xch_calc.mo_coeff[electron_channel])
+    energy = _as_numpy(xch_calc.mo_energy[electron_channel])
+    fch_occ = _as_numpy(fch_data.mo_coeff[electron_channel])[
+        :, _as_numpy(fch_data.mo_occ[electron_channel]) > 0]
+    occupied = np.flatnonzero(occ == 1)
+    empty = np.flatnonzero(occ == 0)
+    weight = np.sum((coeff[:, occupied].T @ S @ fch_occ)**2, axis=1)
+    electron = occupied[np.argmin(weight)]
+    if hole_idx is not None:
+        empty = empty[empty != empty[np.argmax(np.abs(hole_overlap[empty, hole_idx]))]]
+    if empty.size and energy[electron] > energy[empty].min() + tol:
+        raise RuntimeError(
+            "{} second-order SCF left the electron above an empty orbital for "
+            "{} atom #{} ({:.4f} > {:.4f} Ha)".format(
+                label, symbol, ato_idx, energy[electron], energy[empty].min()))
+
+
 def _excited_orbital_weights(fch_data, xch_data, channel, core_hole_idx,
                             overlap):
     """Composition of the XCH excited electron in FCH orbitals.
@@ -642,6 +670,13 @@ class Excitation(object):
                     "(target MO {} overlap {:.5f} < {})".format(
                         label, self.symbol, self.ato_idx, target_idx, target_overlap,
                         XCH_ORBITAL_OVERLAP_TOL))
+            attempts = getattr(xch_calc, "_pymbxas_scf_attempts", ())
+            if not pinned and attempts and attempts[-1].solver == "second-order SCF":
+                _check_lowest_electron(
+                    xch_calc, data, S_np, electron_channel,
+                    hole_idx if electron_channel == self.channel else None,
+                    xch_overlap if electron_channel == self.channel else None,
+                    label, self.symbol, self.ato_idx)
             logger.debug(
                 "XCH validation for %s atom #%s: core-hole overlap %.5f, "
                 "excited-orbital overlap %.5f",

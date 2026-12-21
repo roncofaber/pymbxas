@@ -6,6 +6,7 @@ Entries describe what changed for someone using the package. Conventions in `AGE
 
 ### Upgrade notes
 - Install the `align` extra and replace the sea_urchin `alignment` dictionary with the `invert` and `labels` arguments.
+- Select one result with `to_spectra(index=...)` after resuming a checkpoint from 0.8.2 or earlier: its XCH sites are recomputed next to the old ones.
 
 ### Added
 - `relax()` relaxes a structure in the ground state through `pyscf.geomopt`
@@ -13,10 +14,12 @@ Entries describe what changed for someone using the package. Conventions in `AGE
 - `ExcitationConfig(xch_method="roks")` computes a spin-pure XCH energy with restricted open-shell Kohn-Sham
 - `SCFConfig(level_shift=...)` adds a level-shifted DIIS stage to the constrained-SCF recovery
 - `mbxas["xch_orbital_weights"]` records the FCH-orbital composition of the XCH excited electron
+- `Spectra.fch_energy`, `Spectra.xch_energy` and `Spectra.ionization_energy` (Delta-SCF), stored in the HDF5 file
 
 ### Changed
 - XCH and its triplet track the FCH occupied orbitals and place the added electron in the lowest empty orbital at self-consistency; XCH energies drop where relaxation reorders the lowest FCH virtuals
 - Structural alignment of `Spectra` and `Spectras` uses congrust instead of sea_urchin
+- The XCH SCF ends with a second-order stage by default (`XCH_SCF_DEFAULT`, 150 cycles), accepted only with the added electron in the lowest empty orbital; XCH states that failed to converge now converge
 
 ### Removed
 - `pymbxas.md` and `pymbxas.tools`; use `relax()` for relaxation and `pyscf.md` for molecular dynamics

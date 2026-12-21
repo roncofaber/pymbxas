@@ -21,7 +21,7 @@ import pyscf
 from pymbxas.calculators.excitation import Excitation
 from pymbxas.config import (
     CalculationConfig, CheckpointConfig, ExcitationConfig, LoggingConfig,
-    RuntimeConfig, SCFConfig, snapshot_config,
+    RuntimeConfig, SCFConfig, XCH_SCF_DEFAULT, snapshot_config,
 )
 import pymbxas.utils.check_keywords as check
 from pymbxas.utils.auxiliary import as_list
@@ -139,7 +139,8 @@ class PySCFMBXAS:
         excitation_config = snapshot_config(
             excitation, ExcitationConfig, "excitation")
         fch_config = snapshot_config(fch_scf, SCFConfig, "fch_scf")
-        xch_config = snapshot_config(xch_scf, SCFConfig, "xch_scf")
+        xch_config = snapshot_config(
+            XCH_SCF_DEFAULT if xch_scf is None else xch_scf, SCFConfig, "xch_scf")
         if not excitation_config.xch and xch_scf is not None:
             raise ValueError("xch_scf was supplied while excitation.xch is False")
         self.logger.info(
@@ -171,7 +172,8 @@ class PySCFMBXAS:
                     else None),
                 "SCF max / DIIS cycles": (
                     f"{fch_config.max_cycles} / {fch_config.diis_cycles}"),
-                "second-order recovery": fch_config.second_order,
+                "second-order recovery (FCH / XCH)": (
+                    f"{fch_config.second_order} / {xch_config.second_order}"),
             }))
         self.logger.info("")
         if not self._ran_GS:
@@ -188,7 +190,8 @@ class PySCFMBXAS:
         excitation_config = snapshot_config(
             excitation, ExcitationConfig, "excitation")
         fch_config = snapshot_config(fch_scf, SCFConfig, "fch_scf")
-        xch_config = snapshot_config(xch_scf, SCFConfig, "xch_scf")
+        xch_config = snapshot_config(
+            XCH_SCF_DEFAULT if xch_scf is None else xch_scf, SCFConfig, "xch_scf")
         if not excitation_config.xch and xch_scf is not None:
             raise ValueError("xch_scf was supplied while excitation.xch is False")
         return self._excite(

@@ -175,7 +175,7 @@ def run_constrained_scf(calculator, dm0, log, *, max_cycle, diis_cycles=50,
 
     # Stage 4: second-order orbital optimization is effective near a DIIS
     # plateau, but its continuous orbital rotations do not reapply MOM/maxvol.
-    # It is therefore an explicit diagnostic opt-in for constrained states.
+    # The caller must check the state it reaches.
     if not second_order:
         _log_exhausted(log, attempt)
         return finish(calculator)

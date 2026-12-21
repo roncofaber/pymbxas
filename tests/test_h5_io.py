@@ -6,6 +6,8 @@ import h5py
 import numpy as np
 import pytest
 
+from ase.units import Ha
+
 from pymbxas.io import h5
 
 
@@ -242,6 +244,7 @@ def _hand_built_spectra():
                         "solvent": None, "pbc": False, "loc": "ibo",
                         "xch": True, "calc_type": "UKS"}
     sp._gs_energy = -76.0
+    sp._fch_energy = -56.0
     sp._energies  = np.linspace(19.0, 20.0, 4)
     sp._amplitude = np.arange(12, dtype=np.float64).reshape(3, 4)
     sp._mo_coeff  = np.asarray(mf.mo_coeff)
@@ -278,6 +281,8 @@ def test_spectra_roundtrip(tmp_path):
     assert back._exc_idx == 0
     assert back._label == 7
     assert back._gs_energy == -76.0
+    assert back.ionization_energy == pytest.approx(20.0 * Ha)
+    assert back.xch_energy is None
     assert back.calc_settings == sp.calc_settings
     assert back.structure == sp.structure
     assert back.mol.natm == 3
